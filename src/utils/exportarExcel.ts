@@ -1,8 +1,17 @@
 import type { Borders, Fill, Worksheet } from 'exceljs';
-import { LABEL_CONDICAO, LABEL_MOTIVO, LABEL_NIVEL, LABEL_STATUS_BENEFICIO, LABEL_STATUS_VISITA } from '../constants';
+import {
+  LABEL_CONDICAO,
+  LABEL_DISPENSA,
+  LABEL_MOTIVO,
+  LABEL_NIVEL,
+  LABEL_STATUS_BENEFICIO,
+  LABEL_STATUS_VISITA,
+} from '../constants';
 import type { NivelPrioridade, VisitaPriorizada } from '../types';
 import { formatarCPF } from './cpf';
+import { descreverTelefones } from './telefone';
 import { dataHoraBR, isoParaBR } from './date';
+import { descreverEncaminhamentos, descreverEntrevistador, descreverMotivosDomicilio } from './formularioCampo';
 
 interface Coluna {
   titulo: string;
@@ -17,6 +26,8 @@ const COLUNAS: Coluna[] = [
   { titulo: 'Data Solicitação', largura: 12, valor: (v) => isoParaBR(v.dataSolicitacao), centralizar: true },
   { titulo: 'Nome Completo', largura: 30, valor: (v) => v.nome },
   { titulo: 'CPF', largura: 15, valor: (v) => formatarCPF(v.cpf), centralizar: true },
+  { titulo: 'Nº Prontuário', largura: 13, valor: (v) => v.prontuario, centralizar: true },
+  { titulo: 'Telefones', largura: 26, valor: (v) => descreverTelefones(v.telefones) },
   { titulo: 'Região', largura: 22, valor: (v) => v.regiao?.nome ?? 'Sem região' },
   { titulo: 'Bairro', largura: 20, valor: (v) => v.bairro },
   { titulo: 'Rua/Logradouro', largura: 28, valor: (v) => v.rua },
@@ -27,14 +38,31 @@ const COLUNAS: Coluna[] = [
   { titulo: 'Condições Prioritárias', largura: 30, valor: (v) => v.condicoes.map((c) => LABEL_CONDICAO[c]).join('; ') },
   { titulo: 'Benefício', largura: 18, valor: (v) => v.beneficio },
   { titulo: 'Status do Benefício', largura: 16, valor: (v) => LABEL_STATUS_BENEFICIO[v.statusBeneficio] },
+  {
+    titulo: 'Última Atualização Cadastral',
+    largura: 13,
+    valor: (v) => (v.ultimaAtualizacao ? isoParaBR(v.ultimaAtualizacao) : ''),
+    centralizar: true,
+  },
+  { titulo: 'Dispensa da Entrevista em Domicílio', largura: 24, valor: (v) => (v.dispensa ? LABEL_DISPENSA[v.dispensa] : '') },
   { titulo: 'Situação', largura: 11, valor: (v) => LABEL_STATUS_VISITA[v.status], centralizar: true },
 ];
 
 /** Colunas do registro do Formulário de Campo, usadas na planilha de visitados. */
 const COLUNAS_REGISTRO: Coluna[] = [
   { titulo: 'Data da Visita', largura: 12, valor: (v) => (v.regularizacao ? isoParaBR(v.regularizacao.dataVisita) : ''), centralizar: true },
+  { titulo: 'Motivo do Cadastro em Domicílio (item 2)', largura: 30, valor: (v) => descreverMotivosDomicilio(v.regularizacao?.formulario) },
   { titulo: 'Informações Coletadas (item 4)', largura: 50, valor: (v) => v.regularizacao?.informacoes ?? '' },
   { titulo: 'Conclusões (item 5)', largura: 50, valor: (v) => v.regularizacao?.conclusoes ?? '' },
+  {
+    titulo: 'Indício de Irregularidade',
+    largura: 12,
+    valor: (v) => (v.regularizacao?.indicioIrregularidade ? 'Sim' : 'Não'),
+    centralizar: true,
+  },
+  { titulo: 'Encaminhamentos (item 6)', largura: 30, valor: (v) => descreverEncaminhamentos(v.regularizacao?.formulario) },
+  { titulo: 'Entrevistador(a) (item 7)', largura: 36, valor: (v) => descreverEntrevistador(v.regularizacao?.formulario?.entrevistador) },
+  { titulo: 'Tentativas sem Sucesso', largura: 11, valor: (v) => v.tentativas?.length ?? 0, centralizar: true },
 ];
 
 const COR_NIVEL: Record<NivelPrioridade, { fundo: string; texto: string }> = {
@@ -66,7 +94,7 @@ interface OpcoesPlanilha {
   nomeAba: string;
   nomeArquivo: string;
   visitas: VisitaPriorizada[];
-  /** Acrescenta data da visita e itens 4 e 5 do Formulário de Campo. */
+  /** Acrescenta data da visita e os itens 2, 4, 5, 6 e 7 do Formulário de Campo. */
   incluirRegistroVisita?: boolean;
 }
 

@@ -24,7 +24,7 @@ interface Props {
    * PDF do roteiro. Deve ser chamado direto no clique (abre a aba do PDF antes de gerar).
    * Retorna true quando o modal deve ser fechado.
    */
-  onGerarPdf: (selecionadas: VisitaPriorizada[], colocarEmRota: boolean) => Promise<boolean>;
+  onGerarPdf: (selecionadas: VisitaPriorizada[], colocarEmRota: boolean, incluirFormularios: boolean) => Promise<boolean>;
   onFechar: () => void;
 }
 
@@ -34,6 +34,8 @@ export function SugestaoRegiao({ origem, fila, onExportar, onGerarPdf, onFechar 
   const [exportando, setExportando] = useState<Formato | null>(null);
   /** Formato escolhido: o rodapé pergunta se as visitas devem ir para Em Rota antes de gerar. */
   const [perguntandoRota, setPerguntandoRota] = useState<Formato | null>(null);
+  /** Acrescenta ao PDF do roteiro o Formulário de Campo (Anexo II) de cada família. */
+  const [incluirFormularios, setIncluirFormularios] = useState(true);
 
   const { doBairro, outrosBairros } = useMemo(() => {
     const candidatos = fila.filter((v) => {
@@ -81,7 +83,7 @@ export function SugestaoRegiao({ origem, fila, onExportar, onGerarPdf, onFechar 
     if (escolhidas.length === 0) return;
     setExportando(formato);
     // Chamado de forma síncrona no clique: para o PDF, a aba é aberta antes de qualquer espera.
-    const pendente = formato === 'pdf' ? onGerarPdf(escolhidas, colocarEmRota) : onExportar(escolhidas, colocarEmRota);
+    const pendente = formato === 'pdf' ? onGerarPdf(escolhidas, colocarEmRota, incluirFormularios) : onExportar(escolhidas, colocarEmRota);
     const fechar = await pendente.catch(() => false);
     if (!fechar) {
       setExportando(null);
@@ -198,6 +200,14 @@ export function SugestaoRegiao({ origem, fila, onExportar, onGerarPdf, onFechar 
           <>
             <span className="texto-suave rodape-info">
               <strong>{selecionadas.size}</strong> visita(s) selecionada(s).
+              <label className="check-simples check-formularios">
+                <input
+                  type="checkbox"
+                  checked={incluirFormularios}
+                  onChange={(e) => setIncluirFormularios(e.target.checked)}
+                />
+                Incluir no PDF o Formulário de Campo de cada família
+              </label>
             </span>
             <button type="button" className="btn" onClick={onFechar}>
               Cancelar

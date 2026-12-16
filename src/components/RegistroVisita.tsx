@@ -1,11 +1,17 @@
 import { LABEL_MOTIVO_INSUCESSO, ORIENTACAO_INSUCESSO } from '../constants';
-import type { Regularizacao, TentativaSemSucesso, VisitaPriorizada } from '../types';
+import type { Configuracao, FormularioCampo, Regularizacao, TentativaSemSucesso, VisitaPriorizada } from '../types';
+import { abrirComunicacaoOficial } from '../utils/comunicacaoOficial';
 import { formatarCPF } from '../utils/cpf';
 import { isoParaBR } from '../utils/date';
+import { descreverEncaminhamentos, descreverEntrevistador, descreverMotivosDomicilio } from '../utils/formularioCampo';
+import { Icone } from './Icone';
+import { LinkNorma } from './LinkNorma';
 import { Modal } from './Modal';
 
 interface Props {
   visita: VisitaPriorizada;
+  config: Configuracao;
+  onAvisar: (msg: string, tipo?: 'ok' | 'erro') => void;
   onFechar: () => void;
 }
 
@@ -17,6 +23,27 @@ function Texto({ valor }: { valor: string }) {
   return valor ? <p className="registro-texto">{valor}</p> : <p className="texto-suave">Não informado.</p>;
 }
 
+/** Itens 2, 6 e 7 do Formulário de Campo, quando o registro os tem. */
+function ItensFormulario({ f, parte }: { f?: FormularioCampo; parte: 'motivos' | 'encaminhamentos' }) {
+  if (!f) return null;
+  if (parte === 'motivos') {
+    return (
+      <>
+        <h4>2. Motivo de cadastro em domicílio</h4>
+        <Texto valor={descreverMotivosDomicilio(f)} />
+      </>
+    );
+  }
+  return (
+    <>
+      <h4>6. Encaminhamentos</h4>
+      <Texto valor={descreverEncaminhamentos(f)} />
+      <h4>7. Entrevistador(a)</h4>
+      <Texto valor={descreverEntrevistador(f.entrevistador)} />
+    </>
+  );
+}
+
 function BlocoRegistro({ r }: { r: Regularizacao }) {
   return (
     <section className="registro-bloco">
@@ -24,11 +51,14 @@ function BlocoRegistro({ r }: { r: Regularizacao }) {
         <span className="etiqueta-registro sucesso">Entrevista realizada</span> Visita em{' '}
         <strong>{isoParaBR(r.dataVisita)}</strong>
         <span className="texto-suave"> · registrado em {quando(r.registradoEm)}</span>
+        {r.indicioIrregularidade && <span className="etiqueta-registro alerta">Indício de irregularidade</span>}
       </p>
+      <ItensFormulario f={r.formulario} parte="motivos" />
       <h4>4. Informações coletadas em entrevista domiciliar</h4>
       <Texto valor={r.informacoes} />
       <h4>5. Conclusões</h4>
       <Texto valor={r.conclusoes} />
+      <ItensFormulario f={r.formulario} parte="encaminhamentos" />
     </section>
   );
 }
@@ -41,27 +71,55 @@ function BlocoTentativa({ t, numero }: { t: TentativaSemSucesso; numero: number 
         <strong>{isoParaBR(t.data)}</strong>
         <span className="texto-suave"> · registrado em {quando(t.registradoEm)}</span>
       </p>
-      <h4>Motivo</h4>
+      <ItensFormulario f={t.formulario} parte="motivos" />
+      <h4>3. Motivo da entrevista não realizada</h4>
       <p className="registro-texto">
         {LABEL_MOTIVO_INSUCESSO[t.motivo]}
         {t.motivo === 'OUTRO' && t.outroMotivo && `: ${t.outroMotivo}`}
       </p>
-      {ORIENTACAO_INSUCESSO[t.motivo] && <p className="texto-suave">{ORIENTACAO_INSUCESSO[t.motivo]}</p>}
+      {t.motivo === 'RUF_NAO_LOCALIZADO' && t.comunicacaoOficial !== undefined && (
+        <p className="registro-texto">
+          Comunicação Oficial (<LinkNorma id="ANEXO_III" />) {t.comunicacaoOficial ? 'deixada no domicílio.' : 'não foi deixada.'}
+        </p>
+      )}
+      {ORIENTACAO_INSUCESSO[t.motivo] && (
+        <p className="texto-suave">
+          {ORIENTACAO_INSUCESSO[t.motivo]} (<LinkNorma id="ANEXO_I" />)
+        </p>
+      )}
       {t.observacoes && (
         <>
           <h4>Observações</h4>
           <Texto valor={t.observacoes} />
         </>
       )}
+      <ItensFormulario f={t.formulario} parte="encaminhamentos" />
     </section>
   );
 }
 
 /** Histórico da solicitação: visita realizada, tentativas sem sucesso e visitas anteriores. */
-export function RegistroVisita({ visita, onFechar }: Props) {
+export function RegistroVisita({ visita, config, onAvisar, onFechar }: Props) {
   const anteriores = visita.regularizacoesAnteriores ?? [];
   const tentativas = visita.tentativas ?? [];
   const vazio = !visita.regularizacao && tentativas.length === 0 && anteriores.length === 0;
+  // Comunicação Oficial: útil enquanto a família não foi entrevistada e o RUF não foi localizado.
+  const podeComunicar = visita.status !== 'VISITADO' && tentativas.some((t) => t.motivo === 'RUF_NAO_LOCALIZADO');
+
+  async function imprimirComunicacao() {
+    try {
+      const r = await abrirComunicacaoOficial({
+        nomeRuf: visita.nome,
+        orgao: config.orgao,
+        enderecoPosto: config.enderecoPosto,
+      });
+      onAvisar(r === 'aberto' ? 'Comunicação Oficial aberta em nova aba.' : 'Comunicação Oficial baixada.');
+    } catch (e) {
+      console.error(e);
+      onAvisar('Não foi possível gerar a Comunicação Oficial.', 'erro');
+    }
+  }
+
   return (
     <Modal
       titulo="Histórico da visita"
@@ -72,9 +130,17 @@ export function RegistroVisita({ visita, onFechar }: Props) {
         </>
       }
       rodape={
-        <button type="button" className="btn" onClick={onFechar}>
-          Voltar
-        </button>
+        <>
+          {podeComunicar && (
+            <button type="button" className="btn" onClick={imprimirComunicacao}>
+              <Icone nome="imprimir" tamanho={16} />
+              Comunicação Oficial
+            </button>
+          )}
+          <button type="button" className="btn" onClick={onFechar}>
+            Voltar
+          </button>
+        </>
       }
     >
       {vazio && <p className="texto-suave">Nenhum registro para esta solicitação.</p>}

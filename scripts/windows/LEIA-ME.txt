@@ -1,0 +1,82 @@
+VISITAS DOMICILIARES - CADASTRO UNICO
+Servidor para a rede do CRAS
+=====================================
+
+O sistema fica instalado em UM computador do CRAS (o "servidor"). A equipe abre
+o sistema pelo navegador, em qualquer computador da rede, sem instalar nada.
+Os dados ficam somente nesse computador (pasta "dados"), nao vao para a internet.
+
+
+1. PREPARAR O COMPUTADOR SERVIDOR
+---------------------------------
+- Escolha um computador que fique ligado durante o expediente.
+- Instale o Node.js versao LTS (22 ou mais nova): https://nodejs.org
+  (pode aceitar todas as opcoes padrao do instalador).
+- Copie esta pasta inteira para C:\VisitasCadUnico
+  (evite a Area de Trabalho e pastas sincronizadas com OneDrive).
+
+
+2. CRIAR O ADMINISTRADOR
+------------------------
+- Dois cliques em "criar-admin.bat".
+- Informe o seu usuario (ex.: maria.silva) e o seu nome completo.
+- Anote a SENHA PROVISORIA que aparece.
+
+
+3. LIGAR O SERVIDOR
+-------------------
+Opcao A (recomendada) - liga sozinho junto com o computador:
+- Botao direito em "instalar-inicio-automatico.bat" > "Executar como administrador".
+- Ele libera a porta 8080 no Firewall do Windows (somente na rede local) e cria
+  uma tarefa agendada que liga o servidor sempre que o computador for ligado.
+
+Opcao B - manual:
+- Dois cliques em "iniciar-servidor.bat" e deixe a janela aberta.
+- Na primeira vez, o Windows pergunta se libera o acesso na rede: marque
+  "Redes privadas" e confirme.
+
+
+4. PRIMEIRO ACESSO
+------------------
+- No navegador do proprio servidor, abra:  http://localhost:8080
+- Entre com o usuario e a senha provisoria do passo 2 e crie a sua senha.
+- Na aba "Administracao":
+    * crie a conta de cada pessoa da equipe (o sistema mostra uma senha
+      provisoria; entregue pessoalmente);
+    * veja o endereco do sistema na rede (ex.: http://NOME-DO-PC:8080);
+    * baixe o atalho e copie para a Area de Trabalho dos computadores da equipe.
+- Em "Regioes" e "Configuracoes", cadastre as regioes, o numero de tentativas
+  e os dados da Comunicacao Oficial.
+
+
+5. BACKUP
+---------
+- O servidor faz uma copia automatica por dia em dados\backups (guarda 30).
+- Copie a pasta "dados" para um pen drive ou pasta da rede pelo menos uma vez por
+  semana: se o disco do servidor estragar, as copias de la se perdem junto.
+- Na aba "Administracao" tambem ha "Baixar backup agora" (arquivo .json).
+- A pasta "dados" tem dados pessoais das familias: nao envie por e-mail ou
+  aplicativos de mensagem.
+
+
+6. PROBLEMAS COMUNS
+-------------------
+- Os outros computadores nao abrem o endereco:
+    * confira se o servidor esta ligado e na mesma rede;
+    * tente o endereco com o IP (aparece na aba Administracao);
+    * confira o Firewall (passo 3) e se a rede do Windows esta como "Privada".
+- O administrador esqueceu a senha: dois cliques em "redefinir-senha.bat".
+- Outra pessoa esqueceu a senha: o administrador usa "Nova senha" na aba
+  "Administracao".
+- Mensagens e erros do servidor (inicio automatico): dados\servidor.log
+- Peca a TI da prefeitura um IP fixo para o servidor; assim o endereco com IP
+  tambem nunca muda.
+
+
+7. ATUALIZAR O SISTEMA
+----------------------
+- Botao direito em "parar-servidor.bat" > "Executar como administrador"
+  (ou feche a janela do iniciar-servidor.bat).
+- Substitua as pastas "dist" e "dist-server" pelas da versao nova.
+  NUNCA apague a pasta "dados".
+- Ligue de novo (instalar-inicio-automatico.bat ou iniciar-servidor.bat).

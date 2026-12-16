@@ -2,28 +2,40 @@ import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { LABEL_MOTIVO } from '../constants';
 import { LIMITE_TEXTO_CAMPO } from '../types';
-import type { RegularizacaoDados, VisitaPriorizada } from '../types';
+import type { Configuracao, Entrevistador, FormularioCampo, RegularizacaoDados, VisitaPriorizada } from '../types';
 import { formatarCPF } from '../utils/cpf';
+import { limparFormulario, sugerirFormulario, validarFormulario } from '../utils/formularioCampo';
+import type { ErrosFormulario } from '../utils/formularioCampo';
+import { CamposFormularioCampo } from './CamposFormularioCampo';
+import { LinkNorma } from './LinkNorma';
+import { descreverTelefones } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
 import { Modal } from './Modal';
 
 interface Props {
   visita: VisitaPriorizada;
+  config: Configuracao;
   onConfirmar: (dados: RegularizacaoDados) => void;
+  /** Guarda o item 7 como padrão deste computador. */
+  onLembrarEntrevistador: (entrevistador: Entrevistador) => void;
   onFechar: () => void;
 }
 
 type Erros = Partial<Record<'data' | 'informacoes' | 'conclusoes', string>>;
 
 /**
- * Registro da visita realizada, com os itens obrigatórios do Formulário de Campo
- * (Anexo II): data da entrevista, item 4 (informações coletadas) e item 5 (conclusões).
+ * Registro da visita realizada, com os itens obrigatórios do Formulário de Campo (Anexo II):
+ * data da entrevista, item 2 (motivo do cadastro em domicílio), item 4 (informações coletadas),
+ * item 5 (conclusões), item 6 (encaminhamentos) e item 7 (entrevistador).
  */
-export function RegularizarForm({ visita, onConfirmar, onFechar }: Props) {
+export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevistador, onFechar }: Props) {
   const uid = useId();
   const [data, setData] = useState(isoParaBR(hojeISO()));
   const [informacoes, setInformacoes] = useState('');
   const [conclusoes, setConclusoes] = useState('');
+  const [indicio, setIndicio] = useState(false);
+  const [formulario, setFormulario] = useState<FormularioCampo>(() => sugerirFormulario(visita, config.entrevistador));
+  const [lembrar, setLembrar] = useState(true);
   const [tentouSalvar, setTentouSalvar] = useState(false);
 
   function validar(): Erros {
@@ -39,17 +51,19 @@ export function RegularizarForm({ visita, onConfirmar, onFechar }: Props) {
   }
 
   const erros: Erros = tentouSalvar ? validar() : {};
+  const errosFormulario: ErrosFormulario = tentouSalvar ? validarFormulario(formulario) : {};
 
   function enviar(ev: FormEvent) {
     ev.preventDefault();
     setTentouSalvar(true);
-    if (Object.keys(validar()).length > 0) {
+    if (Object.keys(validar()).length > 0 || Object.keys(validarFormulario(formulario)).length > 0) {
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>('.form-regularizar .campo-erro :is(input, textarea)')?.focus();
       });
       return;
     }
-    onConfirmar({ dataVisita: brParaISO(data)!, informacoes, conclusoes });
+    if (lembrar) onLembrarEntrevistador(limparFormulario(formulario).entrevistador);
+    onConfirmar({ dataVisita: brParaISO(data)!, informacoes, conclusoes, indicioIrregularidade: indicio, formulario });
   }
 
   const classe = (campo: keyof Erros) => `campo${erros[campo] ? ' campo-erro' : ''}`;
@@ -91,7 +105,11 @@ export function RegularizarForm({ visita, onConfirmar, onFechar }: Props) {
       titulo="Regularizar visita"
       largura="grande"
       onFechar={onFechar}
-      subtitulo={<span className="texto-suave">Registro da visita conforme o Formulário de Campo (Anexo II).</span>}
+      subtitulo={
+        <span className="texto-suave">
+          Registro da visita conforme o Formulário de Campo (<LinkNorma id="ANEXO_II" />).
+        </span>
+      }
       rodape={
         <>
           <span className="texto-suave rodape-info">Ao confirmar, a solicitação vai para a aba Visitados.</span>
@@ -116,6 +134,18 @@ export function RegularizarForm({ visita, onConfirmar, onFechar }: Props) {
               <dt>CPF</dt>
               <dd>{formatarCPF(visita.cpf)}</dd>
             </div>
+            {visita.prontuario && (
+              <div>
+                <dt>Prontuário</dt>
+                <dd>{visita.prontuario}</dd>
+              </div>
+            )}
+            {visita.telefones.length > 0 && (
+              <div>
+                <dt>Telefones</dt>
+                <dd>{descreverTelefones(visita.telefones)}</dd>
+              </div>
+            )}
             <div>
               <dt>Endereço</dt>
               <dd>
@@ -145,6 +175,15 @@ export function RegularizarForm({ visita, onConfirmar, onFechar }: Props) {
           </label>
         </fieldset>
 
+        <CamposFormularioCampo
+          valor={formulario}
+          onChange={setFormulario}
+          erros={errosFormulario}
+          lembrar={lembrar}
+          onLembrar={setLembrar}
+          parte="motivos"
+        />
+
         <fieldset>
           <legend>4. Informações coletadas em entrevista domiciliar *</legend>
           <div className={classe('informacoes')}>
@@ -161,7 +200,23 @@ export function RegularizarForm({ visita, onConfirmar, onFechar }: Props) {
         <fieldset>
           <legend>5. Conclusões *</legend>
           <div className={classe('conclusoes')}>{areaTexto('conclusoes', 'Conclusões', conclusoes, setConclusoes)}</div>
+          <label className={`check-cartao check-indicio${indicio ? ' marcado' : ''}`}>
+            <input type="checkbox" checked={indicio} onChange={(e) => setIndicio(e.target.checked)} />
+            <span>
+              <strong>Indício de irregularidade</strong> (omissão ou declaração inverídica mantida pelo RUF). Descreva-o no
+              item 4: o registro subsidia o Relatório Circunstanciado (<LinkNorma id="IN18" />).
+            </span>
+          </label>
         </fieldset>
+
+        <CamposFormularioCampo
+          valor={formulario}
+          onChange={setFormulario}
+          erros={errosFormulario}
+          lembrar={lembrar}
+          onLembrar={setLembrar}
+          parte="encaminhamentos"
+        />
       </form>
     </Modal>
   );

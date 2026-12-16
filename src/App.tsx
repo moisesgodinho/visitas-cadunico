@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Eu } from './api/tipos';
+import { LABEL_PERFIL } from './api/tipos';
+import { AdminView } from './components/AdminView';
+import { AvisoDadosAntigos } from './components/AvisoDadosAntigos';
+import { ConfigView } from './components/ConfigView';
+import { FormTrocarSenha } from './components/Entrada';
 import { FilaView } from './components/FilaView';
 import { InsucessoForm } from './components/InsucessoForm';
 import { Icone } from './components/Icone';
 import type { NomeIcone } from './components/Icone';
+import { Modal } from './components/Modal';
+import { NormasView } from './components/NormasView';
 import { RegioesView } from './components/RegioesView';
 import { RegistroVisita } from './components/RegistroVisita';
 import { RegularizarForm } from './components/RegularizarForm';
@@ -10,16 +18,16 @@ import { SugestaoRegiao } from './components/SugestaoRegiao';
 import { VisitaForm } from './components/VisitaForm';
 import type { ModoFormulario } from './components/VisitaForm';
 import { VisitadosView } from './components/VisitadosView';
-import { TENTATIVAS_PARA_COMUNICAR } from './constants';
 import { useDados } from './hooks/useDados';
-import type { RegularizacaoDados, TentativaDados, Visita, VisitaDados, VisitaPriorizada } from './types';
+import type { Configuracao, Entrevistador, RegularizacaoDados, TentativaDados, Visita, VisitaDados, VisitaPriorizada } from './types';
 import { hojeISO } from './utils/date';
 import { exportarPlanilha, slugArquivo } from './utils/exportarExcel';
 import { abrirAbaParaPdf, gerarPdfRoteiro, mostrarPdf } from './utils/exportarPdf';
+import { abrirFormulariosCampo } from './utils/formularioCampoPdf';
 import { ordenarRoteiro } from './utils/roteiro';
 import { priorizarFila } from './utils/score';
 
-type Aba = 'fila' | 'rota' | 'visitados' | 'regioes';
+type Aba = 'fila' | 'rota' | 'visitados' | 'regioes' | 'normas' | 'config' | 'admin';
 
 /** Visitados: data da visita mais recente primeiro; empate pela hora do registro. */
 function compararVisitados(a: VisitaPriorizada, b: VisitaPriorizada): number {
@@ -39,14 +47,32 @@ interface Aviso {
 
 type EstadoForm = { aberto: false } | { aberto: true; modo: ModoFormulario; editando?: Visita };
 
-export default function App() {
-  const dados = useDados();
-  const { visitas, regioes, alterarStatus } = dados;
+interface Props {
+  eu: Eu;
+  onEuAtualizado: (eu: Eu) => void;
+  onSair: () => void;
+}
+
+function horaCurta(d: Date): string {
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+export default function App({ eu, onEuAtualizado, onSair }: Props) {
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const avisar = useCallback((msg: string, tipo: 'ok' | 'erro' = 'ok') => {
+    setAviso({ id: Date.now(), msg, tipo });
+  }, []);
+
+  const dados = useDados(eu, avisar);
+  const { visitas, regioes, alterarStatus, config } = dados;
+  const ehAdmin = eu.perfil === 'ADMIN';
 
   const [aba, setAba] = useState<Aba>('fila');
   const [form, setForm] = useState<EstadoForm>({ aberto: false });
   const [sugestaoId, setSugestaoId] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [trocandoSenha, setTrocandoSenha] = useState(false);
+  /** Evita gravar duas vezes com cliques repetidos enquanto o servidor responde. */
+  const gravando = useRef(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const [regularizandoId, setRegularizandoId] = useState<string | null>(null);
   const [registroId, setRegistroId] = useState<string | null>(null);
@@ -77,9 +103,33 @@ export default function App() {
   const insucesso = insucessoId ? fila.find((v) => v.id === insucessoId) ?? null : null;
   const origemSugestao = sugestaoId ? fila.find((v) => v.id === sugestaoId) ?? null : null;
 
-  const avisar = useCallback((msg: string, tipo: 'ok' | 'erro' = 'ok') => {
-    setAviso({ id: Date.now(), msg, tipo });
-  }, []);
+  const { incluirBairro: incluirBairroNoServidor, salvarEntrevistador } = dados;
+  const incluirBairro = useCallback(
+    async (regiaoId: string, bairro: string) => {
+      const regiao = regioes.find((r) => r.id === regiaoId);
+      if (!regiao) return false;
+      const ok = await incluirBairroNoServidor(regiaoId, bairro);
+      if (ok) avisar(`"${bairro}" incluído na ${regiao.nome}.`);
+      return ok;
+    },
+    [regioes, incluirBairroNoServidor, avisar],
+  );
+
+  const lembrarEntrevistador = useCallback(
+    (entrevistador: Entrevistador) => void salvarEntrevistador(entrevistador),
+    [salvarEntrevistador],
+  );
+
+  /** Roda uma gravação por vez; devolve false se outra ainda estava em andamento. */
+  async function umaGravacao(fn: () => Promise<boolean>): Promise<boolean> {
+    if (gravando.current) return false;
+    gravando.current = true;
+    try {
+      return await fn();
+    } finally {
+      gravando.current = false;
+    }
+  }
 
   useEffect(() => {
     if (!aviso) return;
@@ -93,51 +143,76 @@ export default function App() {
   const fecharRegistro = useCallback(() => setRegistroId(null), []);
   const fecharInsucesso = useCallback(() => setInsucessoId(null), []);
 
-  function salvar(d: VisitaDados) {
-    if (form.aberto && form.modo === 'reabrir' && form.editando) {
-      dados.atualizarVisita(form.editando.id, { ...d, status: 'PENDENTE' });
-      avisar(`${d.nome} voltou para a fila como Pendente.`);
-    } else if (form.aberto && form.editando) {
-      dados.atualizarVisita(form.editando.id, d);
-      avisar(d.status === 'VISITADO' ? 'Solicitação atualizada e movida para Visitados.' : 'Solicitação atualizada.');
-    } else {
-      dados.adicionarVisita(d);
-      avisar('Solicitação cadastrada na fila.');
-    }
-    setForm({ aberto: false });
+  async function salvar(d: VisitaDados) {
+    if (!form.aberto) return;
+    const { modo, editando } = form;
+    await umaGravacao(async () => {
+      let ok: boolean;
+      if (modo === 'reabrir' && editando) {
+        ok = await dados.atualizarVisita(editando.id, { ...d, status: 'PENDENTE' });
+        if (ok) avisar(`${d.nome} voltou para a fila como Pendente.`);
+      } else if (editando) {
+        ok = await dados.atualizarVisita(editando.id, d);
+        if (ok) avisar(d.status === 'VISITADO' ? 'Solicitação atualizada e movida para Visitados.' : 'Solicitação atualizada.');
+      } else {
+        ok = await dados.adicionarVisita(d);
+        if (ok) avisar('Solicitação cadastrada na fila.');
+      }
+      if (ok) setForm({ aberto: false });
+      return ok;
+    });
   }
 
   function excluir(v: VisitaPriorizada) {
     if (window.confirm(`Excluir a solicitação de ${v.nome}? Esta ação não pode ser desfeita.`)) {
-      dados.removerVisita(v.id);
-      avisar('Solicitação excluída.');
+      void umaGravacao(async () => {
+        const ok = await dados.removerVisita(v.id);
+        if (ok) avisar('Solicitação excluída.');
+        return ok;
+      });
     }
   }
 
   function tirarDaRota(v: VisitaPriorizada) {
-    alterarStatus([v.id], 'PENDENTE');
-    avisar(`${v.nome} voltou para Pendente.`);
+    void umaGravacao(async () => {
+      const ok = await alterarStatus([v.id], 'PENDENTE');
+      if (ok) avisar(`${v.nome} voltou para Pendente.`);
+      return ok;
+    });
   }
 
-  function confirmarRegularizacao(r: RegularizacaoDados) {
+  async function confirmarRegularizacao(r: RegularizacaoDados) {
     if (!regularizando) return;
-    dados.regularizar(regularizando.id, r);
-    avisar(`Visita de ${regularizando.nome} regularizada. Veja na aba "Visitados".`);
-    setRegularizandoId(null);
+    const alvo = regularizando;
+    await umaGravacao(async () => {
+      const ok = await dados.regularizar(alvo.id, r);
+      if (ok) {
+        avisar(`Visita de ${alvo.nome} regularizada. Veja na aba "Visitados".`);
+        setRegularizandoId(null);
+      }
+      return ok;
+    });
   }
 
   function abrirEdicao(v: VisitaPriorizada, modo: ModoFormulario) {
     setForm({ aberto: true, modo, editando: visitas.find((x) => x.id === v.id) });
   }
 
-  function confirmarInsucesso(t: TentativaDados) {
+  async function confirmarInsucesso(t: TentativaDados) {
     if (!insucesso) return;
-    const total = (insucesso.tentativas?.length ?? 0) + 1;
-    dados.registrarInsucesso(insucesso.id, t);
-    const voltou = insucesso.status === 'EM_ROTA' ? ' A visita saiu da rota e voltou para a fila.' : '';
-    const extra = total >= TENTATIVAS_PARA_COMUNICAR ? ' Já são 3 ou mais: comunicar o RUF sobre possível exclusão.' : '';
-    avisar(`${total}ª tentativa sem sucesso registrada para ${insucesso.nome}.${voltou}${extra}`, total >= TENTATIVAS_PARA_COMUNICAR ? 'erro' : 'ok');
-    setInsucessoId(null);
+    const alvo = insucesso;
+    await umaGravacao(async () => {
+      const total = (alvo.tentativas?.length ?? 0) + 1;
+      const ok = await dados.registrarInsucesso(alvo.id, t);
+      if (!ok) return false;
+      const voltou = alvo.status === 'EM_ROTA' ? ' A visita saiu da rota e voltou para a fila.' : '';
+      const limite = config.tentativasParaComunicar;
+      const extra =
+        total >= limite ? ` Já são ${limite} ou mais: comunicar o RUF (Comunicação Oficial) sobre a atualização no posto.` : '';
+      avisar(`${total}ª tentativa sem sucesso registrada para ${alvo.nome}.${voltou}${extra}`, total >= limite ? 'erro' : 'ok');
+      setInsucessoId(null);
+      return true;
+    });
   }
 
   function nomeDoRoteiro(origem: VisitaPriorizada): string {
@@ -148,7 +223,11 @@ export default function App() {
    * Gera o PDF do roteiro. A aba é aberta antes de qualquer espera, ainda dentro do clique,
    * para não ser barrada pelo bloqueador de pop-ups. Retorna true se o modal deve fechar.
    */
-  async function gerarPdfRoteiroSelecionado(selecionadas: VisitaPriorizada[], colocarEmRota: boolean) {
+  async function gerarPdfRoteiroSelecionado(
+    selecionadas: VisitaPriorizada[],
+    colocarEmRota: boolean,
+    incluirFormularios: boolean,
+  ) {
     const origem = origemSugestao;
     if (!origem) return false;
     const janela = abrirAbaParaPdf();
@@ -158,14 +237,16 @@ export default function App() {
         titulo: `Roteiro de Visitas - ${nomeRegiao}`,
         subtitulo: `Visita de origem: ${origem.nome} (${origem.bairro})`,
         visitas: selecionadas,
+        formularios: incluirFormularios ? config : undefined,
       });
       const resultado = mostrarPdf(blob, janela, `roteiro_${slugArquivo(nomeRegiao)}_${hojeISO()}.pdf`);
       const onde = resultado === 'aberto' ? 'PDF aberto em nova aba' : 'PDF baixado (o navegador bloqueou a nova aba)';
       if (colocarEmRota) {
-        alterarStatus(
+        const ok = await alterarStatus(
           selecionadas.map((v) => v.id),
           'EM_ROTA',
         );
+        if (!ok) return false; // o aviso de erro já foi mostrado
         setSugestaoId(null);
         avisar(`${onde}. ${selecionadas.length} visita(s) colocada(s) em rota.`);
         return true;
@@ -204,6 +285,18 @@ export default function App() {
     }
   }
 
+  /** Formulário de Campo (Anexo II) pré-preenchido, uma folha frente e verso por família. */
+  async function imprimirFormularios(lista: VisitaPriorizada[]) {
+    try {
+      const r = await abrirFormulariosCampo(lista, config);
+      const qtd = lista.length === 1 ? `de ${lista[0].nome}` : `de ${lista.length} famílias`;
+      avisar(`Formulário de Campo ${qtd} ${r === 'aberto' ? 'aberto em nova aba' : 'baixado'}. Imprima frente e verso.`);
+    } catch (e) {
+      console.error(e);
+      avisar('Não foi possível gerar o Formulário de Campo.', 'erro');
+    }
+  }
+
   /** Baixa a planilha do roteiro. Retorna true se o modal deve fechar. */
   async function exportarRoteiro(selecionadas: VisitaPriorizada[], colocarEmRota: boolean) {
     const origem = origemSugestao;
@@ -219,10 +312,11 @@ export default function App() {
         visitas: colocarEmRota ? selecionadas.map((v) => ({ ...v, status: 'EM_ROTA' as const })) : selecionadas,
       });
       if (colocarEmRota) {
-        alterarStatus(
+        const ok = await alterarStatus(
           selecionadas.map((v) => v.id),
           'EM_ROTA',
         );
+        if (!ok) return false;
         setSugestaoId(null);
         avisar(`Planilha do roteiro baixada. ${selecionadas.length} visita(s) colocada(s) em rota.`);
         return true;
@@ -236,15 +330,8 @@ export default function App() {
     }
   }
 
-  function restaurar() {
-    const ok = window.confirm(
-      'Restaurar os dados de exemplo?\n\nTodas as solicitações e regiões atuais deste navegador serão substituídas pelos dados de teste.',
-    );
-    if (ok) {
-      dados.restaurarExemplos();
-      setSugestaoId(null);
-      avisar('Dados de exemplo restaurados.');
-    }
+  async function salvarConfig(c: Configuracao) {
+    return dados.salvarConfig(c, ehAdmin);
   }
 
   const paginas: Record<Aba, { titulo: string; icone: NomeIcone }> = {
@@ -252,6 +339,9 @@ export default function App() {
     rota: { titulo: 'Em Rota', icone: 'rota' },
     visitados: { titulo: 'Visitados', icone: 'check' },
     regioes: { titulo: 'Configuração de Regiões', icone: 'mapa' },
+    normas: { titulo: 'Normas e Anexos', icone: 'livro' },
+    config: { titulo: 'Configurações', icone: 'engrenagem' },
+    admin: { titulo: 'Administração', icone: 'escudo' },
   };
   const pagina = paginas[aba];
 
@@ -284,7 +374,7 @@ export default function App() {
           </button>
         </div>
         <div className="topo-direita">
-          <span>Uso interno · Intranet</span>
+          <MenuUsuario eu={eu} onTrocarSenha={() => setTrocandoSenha(true)} onSair={onSair} />
         </div>
       </header>
 
@@ -306,6 +396,17 @@ export default function App() {
             <button type="button" className={aba === 'regioes' ? 'ativo' : ''} onClick={() => irPara('regioes')}>
               <Icone nome="mapa" /> Regiões
             </button>
+            <button type="button" className={aba === 'normas' ? 'ativo' : ''} onClick={() => irPara('normas')}>
+              <Icone nome="livro" /> Normas e Anexos
+            </button>
+            <button type="button" className={aba === 'config' ? 'ativo' : ''} onClick={() => irPara('config')}>
+              <Icone nome="engrenagem" /> Configurações
+            </button>
+            {ehAdmin && (
+              <button type="button" className={aba === 'admin' ? 'ativo' : ''} onClick={() => irPara('admin')}>
+                <Icone nome="escudo" /> Administração
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -317,8 +418,18 @@ export default function App() {
             </button>
           </nav>
           <div className="menu-rodape">
-            <button type="button" onClick={restaurar}>
-              <Icone nome="restaurar" /> Restaurar dados de exemplo
+            <p className="menu-usuario">
+              <Icone nome="usuario" tamanho={16} />
+              <span>
+                <strong>{eu.nome}</strong>
+                <small>{LABEL_PERFIL[eu.perfil]}</small>
+              </span>
+            </p>
+            <button type="button" onClick={() => setTrocandoSenha(true)}>
+              <Icone nome="cadeado" /> Alterar senha
+            </button>
+            <button type="button" onClick={onSair}>
+              <Icone nome="sair" /> Sair
             </button>
           </div>
         </aside>
@@ -326,12 +437,16 @@ export default function App() {
         {menuAberto && <div className="menu-fundo" onClick={() => setMenuAberto(false)} aria-hidden="true" />}
 
         <div className="principal">
-          {dados.erroGravacao && (
+          {!dados.conectado && (
             <div className="faixa-erro" role="alert">
-              Não foi possível salvar no armazenamento do navegador (espaço cheio ou bloqueado). As alterações podem
-              ser perdidas ao fechar a página.
+              Sem conexão com o servidor do CRAS. Enquanto a conexão não voltar, nada pode ser salvo e a tela não recebe
+              as alterações dos colegas.{' '}
+              <button type="button" className="btn btn-pequeno" onClick={() => void dados.sincronizar()}>
+                Tentar de novo
+              </button>
             </div>
           )}
+          <AvisoDadosAntigos avisar={avisar} />
 
           <main className="conteudo">
             <nav className="trilha" aria-label="Você está em">
@@ -346,7 +461,17 @@ export default function App() {
               {pagina.titulo}
             </h2>
 
-            {(aba === 'fila' || aba === 'rota') && (
+            {dados.carga === 'carregando' && <p className="vazio carregando">Carregando os dados do servidor...</p>}
+            {dados.carga === 'erro' && (
+              <div className="vazio">
+                <p>Não foi possível carregar os dados do servidor.</p>
+                <button type="button" className="btn btn-primario" onClick={() => void dados.recarregar()}>
+                  Tentar de novo
+                </button>
+              </div>
+            )}
+
+            {dados.carga === 'ok' && (aba === 'fila' || aba === 'rota') && (
               <FilaView
                 key={aba}
                 modo={aba}
@@ -355,6 +480,7 @@ export default function App() {
                 onVerEmRota={() => irPara('rota')}
                 onVerVisitados={() => irPara('visitados')}
                 onGerarPdf={gerarPdfEmRota}
+                onFormularios={imprimirFormularios}
                 regioes={regioes}
                 onNova={() => setForm({ aberto: true, modo: 'novo' })}
                 onEditar={(v) => abrirEdicao(v, 'editar')}
@@ -364,12 +490,14 @@ export default function App() {
                 onSemSucesso={(v) => setInsucessoId(v.id)}
                 onVerHistorico={(v) => setRegistroId(v.id)}
                 onSugerir={(v) => setSugestaoId(v.id)}
+                tentativasParaComunicar={config.tentativasParaComunicar}
                 avisar={avisar}
               />
             )}
-            {aba === 'visitados' && (
+            {dados.carga === 'ok' && aba === 'visitados' && (
               <VisitadosView
                 visitados={visitados}
+                todas={visitas}
                 regioes={regioes}
                 onVoltarParaFila={(v) => abrirEdicao(v, 'reabrir')}
                 onVerRegistro={(v) => setRegistroId(v.id)}
@@ -377,13 +505,36 @@ export default function App() {
                 avisar={avisar}
               />
             )}
-            {aba === 'regioes' && (
-              <RegioesView regioes={regioes} visitas={visitas} onAlterar={dados.setRegioes} avisar={avisar} />
+            {dados.carga === 'ok' && aba === 'regioes' && (
+              <RegioesView
+                regioes={regioes}
+                visitas={visitas}
+                onAlterar={ehAdmin ? dados.salvarRegioes : undefined}
+                onIncluirBairro={dados.incluirBairro}
+                avisar={avisar}
+              />
+            )}
+            {aba === 'normas' && <NormasView />}
+            {dados.carga === 'ok' && aba === 'config' && (
+              <ConfigView
+                // Recomeça o formulário quando as configurações gerais mudam no servidor.
+                key={dados.versaoConfig}
+                config={config}
+                podeAlterarGeral={ehAdmin}
+                onSalvar={salvarConfig}
+                avisar={avisar}
+              />
+            )}
+            {ehAdmin && aba === 'admin' && (
+              <AdminView eu={eu} avisar={avisar} onDadosSubstituidos={() => void dados.recarregar()} />
             )}
           </main>
 
           <footer className="rodape-app">
-            <span>Versão {__APP_VERSION__} · Dados salvos somente neste navegador</span>
+            <span>
+              Versão {__APP_VERSION__} · Dados no servidor do CRAS
+              {dados.sincronizadoEm && ` · Atualizado às ${horaCurta(dados.sincronizadoEm)}`}
+            </span>
             <strong>Visitas Domiciliares · Cadastro Único</strong>
           </footer>
         </div>
@@ -398,6 +549,7 @@ export default function App() {
           regioes={regioes}
           onSalvar={salvar}
           onFechar={fecharForm}
+          onIncluirBairro={incluirBairro}
           onAbrirExistente={(v, modo) => setForm({ aberto: true, modo, editando: v })}
         />
       )}
@@ -406,16 +558,28 @@ export default function App() {
         <RegularizarForm
           key={regularizando.id}
           visita={regularizando}
+          config={config}
+          onLembrarEntrevistador={lembrarEntrevistador}
           onConfirmar={confirmarRegularizacao}
           onFechar={fecharRegularizacao}
         />
       )}
 
       {insucesso && (
-        <InsucessoForm key={insucesso.id} visita={insucesso} onConfirmar={confirmarInsucesso} onFechar={fecharInsucesso} />
+        <InsucessoForm
+          key={insucesso.id}
+          visita={insucesso}
+          config={config}
+          onConfirmar={confirmarInsucesso}
+          onLembrarEntrevistador={lembrarEntrevistador}
+          onAvisar={avisar}
+          onFechar={fecharInsucesso}
+        />
       )}
 
-      {registroAberto && <RegistroVisita visita={registroAberto} onFechar={fecharRegistro} />}
+      {registroAberto && (
+        <RegistroVisita visita={registroAberto} config={config} onAvisar={avisar} onFechar={fecharRegistro} />
+      )}
 
       {origemSugestao && (
         <SugestaoRegiao
@@ -427,9 +591,74 @@ export default function App() {
         />
       )}
 
+      {trocandoSenha && (
+        <Modal titulo="Alterar senha" onFechar={() => setTrocandoSenha(false)}>
+          <FormTrocarSenha
+            eu={eu}
+            obrigatoria={false}
+            onTrocada={(novo) => {
+              setTrocandoSenha(false);
+              onEuAtualizado(novo);
+              avisar('Senha alterada. Nos outros computadores será preciso entrar de novo.');
+            }}
+            onCancelar={() => setTrocandoSenha(false)}
+          />
+        </Modal>
+      )}
+
       {aviso && (
         <div key={aviso.id} className={`toast toast-${aviso.tipo}`} role="status">
           {aviso.msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Nome de quem está usando, com as opções da própria conta. */
+function MenuUsuario({ eu, onTrocarSenha, onSair }: { eu: Eu; onTrocarSenha: () => void; onSair: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => {
+      if (!raiz.current?.contains(e.target as Node)) setAberto(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAberto(false);
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [aberto]);
+
+  return (
+    <div className="menu-usuario-topo" ref={raiz}>
+      <button type="button" className="btn-usuario" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-haspopup="menu">
+        <Icone nome="usuario" tamanho={18} />
+        <span>
+          {eu.nome}
+          <small>{LABEL_PERFIL[eu.perfil]}</small>
+        </span>
+        <Icone nome="baixo" tamanho={16} />
+      </button>
+      {aberto && (
+        <div className="menu-usuario-lista" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAberto(false);
+              onTrocarSenha();
+            }}
+          >
+            <Icone nome="cadeado" tamanho={16} /> Alterar senha
+          </button>
+          <button type="button" role="menuitem" onClick={onSair}>
+            <Icone nome="sair" tamanho={16} /> Sair
+          </button>
         </div>
       )}
     </div>

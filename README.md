@@ -1,14 +1,21 @@
 # Visitas Domiciliares · CadÚnico
 
 Aplicação web (React + TypeScript + Vite) para gerenciar a fila de visitas domiciliares do Cadastro Único e
-montar roteiros de campo por região. Feita para rodar na **intranet** do CRAS, sem depender de internet.
+montar roteiros de campo por região. Roda num computador servidor do CRAS e a equipe usa pelo navegador, na rede
+local, sem depender de internet. Cada pessoa entra com o próprio usuário e senha; o administrador dá e tira acessos.
 
 ## Funcionalidades
 
 - Cadastro de solicitações começando pelo CPF, com máscara/validação (dígitos verificadores). Se o CPF já existir, o
   formulário sugere **Editar solicitação** (pendente ou em rota, que não podem ser duplicadas) ou **Voltar para a fila**
   (visita já realizada).
+- Campos opcionais de **Nº do prontuário**, até **2 telefones** (com marcação "de recado", só para contato durante a
+  visita), **última atualização cadastral** e **situação de dispensa da entrevista em domicílio** (IN SAGICAD nº 20/2026).
+  O formulário avisa quando a situação dispensa a visita, quando o motivo é BPC (Portaria MDS nº 1.199/2026: entrevista em
+  domicílio não exigida até 01/07/2027) e quando a condição Zona Rural / Difícil Acesso pode ser hipótese de dispensa.
 - Pontuação automática e classificação **ALTA (≥ 80) / MÉDIA (45–79) / BAIXA (< 45)**, com a lista ordenada por prioridade.
+  A pontuação soma benefício, motivo, condições, **1 ponto por dia de espera** e **1 ponto por mês sem atualização
+  cadastral** (até 48), seguindo a priorização de cadastros desatualizados do Anexo I.
   Cada situação tem a sua aba no menu lateral (com contador): **Fila de Visitas** (Pendentes), **Em Rota** e **Visitados**.
   Passe o mouse sobre o selo de prioridade para ver o detalhamento dos pontos.
 - Configuração de regiões (agrupamento de bairros) com atalho para vincular bairros ainda sem região.
@@ -17,59 +24,127 @@ montar roteiros de campo por região. Feita para rodar na **intranet** do CRAS, 
   - **Lista Geral**, respeitando os filtros da tela;
   - **Roteiro Selecionado**, ordenado por bairro/rua/número.
 - **PDF do roteiro para impressão** (na janela *Sugerir na Região*): A4 paisagem, agrupado por bairro, com campos
-  para entrevistador/data/veículo e coluna em branco para anotações. O PDF abre em nova aba (ou é baixado, se o
+  para entrevistador, acompanhante (a dupla prevista no art. 4º, IV, da IN SAGICAD nº 21/2026), data e veículo, e
+  coluna em branco para anotações. O PDF abre em nova aba (ou é baixado, se o
   navegador bloquear).
+- **Formulário de Campo impresso** (modelo do Anexo II): uma folha frente e verso por família, com o item 1 (família,
+  endereço e telefones), o item 2 pré-marcado pelo motivo da solicitação e o item 7 com o entrevistador padrão já
+  preenchidos; código familiar, CEP, município e os itens 3 a 6 ficam para preencher à mão. Traz também um quadro de
+  uso interno (prioridade, motivo, ponto de referência, tentativas anteriores). Pode ser impresso pelo ícone de
+  impressora de cada família, pelo botão **Formulários de Campo (PDF)** da aba *Em Rota* ou junto com o PDF do roteiro
+  (opção "Incluir no PDF o Formulário de Campo de cada família" em *Sugerir na Região*).
 - Ao gerar o roteiro (planilha ou PDF), o sistema pergunta se as visitas selecionadas devem ir para *Em Rota*.
 - Aba **Em Rota**: visitas que estão em campo, com **Regularizar**, **Sem sucesso** e **Tirar da rota**, e com
   planilha e PDF da lista (respeitando os filtros) para reimprimir o roteiro.
-- **Regularizar**: registra a visita com os campos do Formulário de Campo (Anexo II) — data da entrevista,
-  item 4 (informações coletadas) e item 5 (conclusões), obrigatórios e com limite de 350 caracteres — e move a
-  solicitação para **Visitados**. Visitas *Em Rota* podem voltar para *Pendente* com **Tirar da rota**.
+- **Regularizar**: registra a visita com os campos do Formulário de Campo (Anexo II): data da entrevista,
+  item 2 (motivo do cadastro em domicílio, sugerido pelo motivo da solicitação), itens 4 e 5 (informações coletadas e
+  conclusões, até 350 caracteres), **indício de irregularidade** (base para o Relatório Circunstanciado da IN SAGICAD/MDS
+  nº 18/2026), item 6 (encaminhamentos; "Nenhum" é exclusivo) e item 7 (entrevistador: nome, CPF, unidade, telefone e
+  e-mail institucionais, que podem ficar lembrados neste computador). Depois, a solicitação vai para **Visitados**. Visitas *Em Rota* podem voltar para *Pendente* com **Tirar da rota**.
 - **Sem sucesso**: registra a tentativa com os motivos do item 3.2 do Formulário de Campo (endereço inexistente,
   domicílio não localizado, RUF não localizado, recusa do RUF, ameaça/risco ou outro motivo, com "qual"), data e
-  observações, e mostra a orientação do Anexo I para cada motivo. A solicitação continua (ou volta) como *Pendente*
-  e a fila mostra o número de tentativas; a partir da 3ª, o aviso **Comunicar o RUF** fica em destaque. O
-  histórico (tentativas e visitas anteriores) abre clicando no aviso.
-- Aba **Visitados** com **Ver registro** e exportação `.xlsx` incluindo data da visita e itens 4 e 5.
+  observações, e mostra a orientação do Anexo I (IN SAGICAD/MDS nº 23/2026) para cada motivo. Também registra os
+  itens 2, 6 e 7. Quando o RUF não é localizado, é possível marcar e **imprimir a Comunicação Oficial (Anexo III)**
+  em PDF, com o órgão e o endereço do posto definidos em Configurações. A solicitação continua (ou volta) como
+  *Pendente* e a fila mostra o número de tentativas; a partir do número definido em Configurações (padrão 3), o aviso
+  **Comunicar o RUF** fica em destaque. O histórico (tentativas e visitas anteriores, com todos os itens) abre
+  clicando no aviso.
+- Aba **Visitados** com o **Resultado do mês** (entrevistas realizadas, não realizadas por motivo, Comunicações Oficiais
+  e indícios), **Ver registro** e exportação `.xlsx` com data da visita, itens 2, 4, 5, 6 e 7, indício e tentativas.
   **Voltar para a fila** abre o formulário para revisar os dados; ao confirmar, a solicitação volta como
   *Pendente* e o registro anterior fica guardado no histórico (o bloqueio de CPF duplicado continua valendo).
-- Filtros por texto (nome, CPF, bairro, rua), prioridade e região.
-- Botão **Restaurar dados de exemplo** (menu lateral) para testes.
+- Filtros por texto (nome, CPF, bairro, rua, telefone, prontuário), prioridade e região.
+- Aba **Normas e Anexos**: para que serve cada norma usada (IN SAGICAD nº 21/2026 e Anexos I, II e III na versão da
+  IN nº 23/2026, IN nº 20/2026 com a IN nº 22/2026, IN nº 18/2026, Portaria MDS nº 1.199/2026, Portaria MC nº 810/2022,
+  Informe nº 93) e onde aparece no sistema, com links para os documentos oficiais no site do MDS. As citações das
+  normas nas telas também são links. *Os links precisam de acesso à internet.*
+- Aba **Configurações**: número de tentativas para "Comunicar o RUF" e dados da Comunicação Oficial (órgão e
+  endereço do posto) valem para toda a equipe e só o administrador altera; o entrevistador padrão (item 7) é pessoal.
+
+### Uso por mais de uma pessoa
+
+- **Entrada com usuário e senha.** Contas novas recebem uma senha provisória, trocada no primeiro acesso (mínimo de 8
+  caracteres, com letras e números). Após 5 senhas erradas seguidas, a entrada fica bloqueada por 5 minutos. A sessão
+  termina após 12 horas sem uso.
+- **Perfis.** *Técnico(a)*: cadastra, edita, roteiriza e registra visitas, inclui bairros em regiões e ajusta o
+  próprio entrevistador padrão. *Administrador(a)*: tudo isso e também contas, regiões, configurações gerais e backups.
+- **Aba Administração** (só administrador): criar contas, gerar nova senha provisória, mudar o perfil,
+  desativar/reativar (quem é desativado sai na hora); endereço do sistema na rede e atalho `.url` para a área de
+  trabalho; backups; registro de atividades (quem entrou, cadastrou, regularizou, excluiu etc.).
+- **Trabalho simultâneo.** Cada tela busca as alterações dos colegas a cada 15 segundos e sempre que a janela volta ao
+  foco. Se duas pessoas alteram a mesma solicitação, a segunda recebe o aviso "foi alterada por Fulano", a tela é
+  atualizada e nada é sobrescrito sem ela ver.
+- **Backup.** O servidor faz uma cópia do banco por dia em `dados/backups` (guarda 30). Na Administração há **Baixar
+  backup agora** (`.json`) e **Importar backup** (substitui tudo, depois de baixar um backup de segurança).
+- **Dados da versão antiga.** Se o navegador ainda guarda a fila da versão 1 (que ficava no `localStorage`), aparece
+  um aviso com **Baixar backup deles** (o administrador pode importar no servidor) e **Apagar deste navegador**.
+
+## Instalação no computador servidor (Windows)
+
+```bash
+npm install
+npm run pacote     # testa os tipos, compila o site e o servidor e monta pacote/visitas-cadunico/
+```
+
+Copie a pasta `pacote/visitas-cadunico` para o computador servidor (ex.: `C:\VisitasCadUnico`) e siga o
+`LEIA-ME.txt` que vai junto. Resumo:
+
+1. Instale o **Node.js LTS** (22.13 ou mais novo) no servidor. O sistema não tem outras dependências: o banco de
+   dados é o SQLite que já vem no Node.
+2. `criar-admin.bat`: cria o primeiro administrador e mostra a senha provisória.
+3. `instalar-inicio-automatico.bat` (executar como administrador): libera a porta 8080 no Firewall só para a rede
+   local e cria a tarefa que liga o servidor junto com o computador. Alternativa: `iniciar-servidor.bat`, com a janela
+   aberta.
+4. Abra `http://NOME-DO-PC:8080`, entre, crie a sua senha e cadastre a equipe na aba **Administração**. Lá também
+   está o atalho para distribuir aos computadores da equipe.
+
+Outros arquivos: `redefinir-senha.bat` (administrador esqueceu a senha), `parar-servidor.bat` (para atualizar) e
+`remover-inicio-automatico.bat`. Os dados ficam em `dados/` (`visitas.db`, `backups/` e `servidor.log`): ao
+atualizar, troque só `dist/` e `dist-server/`, nunca `dados/`. Copie `dados/` para fora do servidor regularmente.
+
+Comandos do servidor (`node dist-server/servidor.mjs ajuda`): `criar-admin LOGIN "NOME"`, `redefinir-senha LOGIN`,
+`carregar-exemplos` (dados de teste) e a opção `--porta N` (ou as variáveis `PORTA` e `PASTA_DADOS`).
+
+### Por que não publicar na internet (Vercel etc.)
+
+O sistema guarda CPF, endereço e telefone de famílias. Deixá-lo acessível só dentro da rede do CRAS reduz muito o
+risco de vazamento (LGPD). Uma página hospedada na internet também não consegue falar com um servidor da rede local:
+o navegador bloqueia (página `https` chamando endereço `http` da rede privada). O "link fácil" é o próprio endereço
+da rede, `http://NOME-DO-PC:8080`, com o atalho da área de trabalho. Se a TI da prefeitura puder, peça um nome
+interno (ex.: `http://visitas`) e IP fixo para o servidor.
 
 ## Desenvolvimento
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (também acessível pela rede local)
-npm test           # testes das regras (CPF, datas, pontuação, roteiro, planilha)
+npm run servidor:dev   # compila e sobe a API na porta 3001 (dados em ./dados)
+npm run dev            # site em http://localhost:5173; o Vite repassa /api para a porta 3001
+npm test               # testes das regras e do servidor (API real com banco em memória)
 npm run typecheck
 ```
 
-## Publicação na intranet
-
-```bash
-npm run build      # gera a pasta dist/
-```
-
-Copie o conteúdo de `dist/` para qualquer servidor web da rede (IIS, Apache, Nginx etc.). Os caminhos são
-relativos, então funciona também em subpastas (ex.: `http://servidor/visitas/`).
-Para um teste rápido: `npm run preview` (porta 8080, aberto para a rede).
-
-> A página precisa ser aberta por um endereço `http://`. Abrir o `index.html` direto do disco (`file://`) não funciona.
-
-## Importante sobre os dados
-
-Nesta versão os dados ficam no **`localStorage` do navegador**: cada computador/navegador tem a sua própria fila,
-e limpar os dados de navegação apaga as solicitações. Para uso compartilhado entre técnicos, o próximo passo é
-um back-end com banco de dados (o acesso a dados está concentrado em `src/hooks/useDados.ts`).
+Na primeira vez, crie um usuário: `node dist-server/servidor.mjs criar-admin admin "Administrador"` e, se quiser,
+`node dist-server/servidor.mjs carregar-exemplos`.
 
 ## Estrutura
 
 ```
 src/
   types.ts, constants.ts      tipos e tabelas de pontuação/rótulos
-  utils/                      CPF, datas, pontuação, regiões, roteiro, exportação Excel, armazenamento
+  utils/                      CPF, datas, pontuação, regiões, roteiro, Formulário de Campo, resumo mensal,
+                              exportação Excel/PDF, Comunicação Oficial, armazenamento
   data/mocks.ts               dados de exemplo (datas relativas ao dia atual)
-  hooks/useDados.ts           estado persistido no localStorage
-  components/                 telas (fila, formulário, sugestão por região, regiões)
+  data/normas.ts              normas, anexos e links oficiais
+  hooks/useDados.ts           dados vindos do servidor, sincronização e conflitos
+  api/                        cliente HTTP, tipos e regras de senha comuns ao site e ao servidor
+  components/                 telas (entrada, fila, formulário, sugestão por região, regiões, administração)
+server/
+  index.ts                    início do servidor e comandos (criar-admin, redefinir-senha, carregar-exemplos)
+  app.ts                      rotas da API, sessão, permissões e proteção contra CSRF
+  banco.ts                    SQLite (node:sqlite) e migrações
+  dados.ts, usuarios.ts       solicitações, regiões, configurações, contas e registro de atividades
+  seguranca.ts, http.ts       senhas (scrypt), limite de tentativas, cabeçalhos de segurança, arquivos do site
+  backupAutomatico.ts         cópia diária do banco
+scripts/
+  pacote.mjs, windows/        montagem do pacote e arquivos .bat para o Windows
 ```

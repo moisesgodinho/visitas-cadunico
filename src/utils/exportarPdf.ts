@@ -1,15 +1,22 @@
 import type { CellHookData, RowInput } from 'jspdf-autotable';
 import { LABEL_CONDICAO, LABEL_MOTIVO, LABEL_NIVEL, LABEL_STATUS_BENEFICIO } from '../constants';
-import type { NivelPrioridade, VisitaPriorizada } from '../types';
+import type { Configuracao, NivelPrioridade, VisitaPriorizada } from '../types';
 import { formatarCPF } from './cpf';
 import { dataHoraBR } from './date';
 import { mesmoBairro } from './regioes';
+import { formatarTelefone } from './telefone';
+import { adicionarFormularios } from './formularioCampoPdf';
+import { texto } from './pdfComum';
+
+export { abrirAbaParaPdf, mostrarPdf, texto } from './pdfComum';
 
 export interface OpcoesPdfRoteiro {
   titulo: string;
   subtitulo?: string;
   /** Visitas já na ordem do roteiro (agrupadas por bairro). */
   visitas: VisitaPriorizada[];
+  /** Quando informado, acrescenta o Formulário de Campo de cada família depois do roteiro. */
+  formularios?: Configuracao;
 }
 
 type Cor = [number, number, number];
@@ -32,18 +39,13 @@ const TOPO_TABELA = 16;
 const COLUNAS = [
   { titulo: '#', largura: 8 },
   { titulo: 'Prioridade', largura: 20 },
-  { titulo: 'Nome / CPF', largura: 42 },
+  { titulo: 'Nome / CPF / Telefone', largura: 42 },
   { titulo: 'Endereço', largura: 48 },
   { titulo: 'Ponto de referência', largura: 32 },
   { titulo: 'Motivo / Condições', largura: 45 },
   { titulo: 'Benefício', largura: 28 },
   { titulo: 'Anotações da visita', largura: 54 },
 ];
-
-/** Os PDFs usam a fonte Helvetica padrão (Latin-1): troca símbolos que ela não tem. */
-function texto(valor: string): string {
-  return valor.replace(/[–—]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
-}
 
 interface Linhas {
   linhas: RowInput[];
@@ -76,7 +78,7 @@ function montarLinhas(visitas: VisitaPriorizada[]): Linhas {
       [
         String(i + 1),
         `${LABEL_NIVEL[v.nivel].toUpperCase()}\n${v.score} pts`,
-        `${v.nome}\nCPF ${formatarCPF(v.cpf)}`,
+        [v.nome, `CPF ${formatarCPF(v.cpf)}`, ...(v.prontuario ? [`Prontuário ${v.prontuario}`] : []), ...v.telefones.map((t) => `Tel. ${formatarTelefone(t.numero)}${t.recado ? ' (recado)' : ''}`)].join('\n'),
         `${v.rua}, ${v.numero}${v.complemento ? ` - ${v.complemento}` : ''}\n${v.bairro}`,
         v.referencia,
         [LABEL_MOTIVO[v.motivo], v.condicoes.map((c) => LABEL_CONDICAO[c]).join('; ')].filter(Boolean).join('\n'),
@@ -117,20 +119,24 @@ function desenhar(
   const info = [subtitulo, `${visitas.length} visita(s)`, `Gerado em ${dataHoraBR()}`].filter(Boolean).join('   |   ');
   doc.text(texto(info), MARGEM, 21);
 
-  // Campos para preenchimento à mão pela equipe
+  // Campos para preenchimento à mão pela equipe. O entrevistador vai acompanhado de mais
+  // uma pessoa da equipe (IN SAGICAD nº 21/2026, art. 4º, IV).
   doc.setTextColor(40, 40, 40);
   doc.setFontSize(9.5);
   const yCampos = 29;
-  const campos: [string, number, number][] = [
-    ['Entrevistador(es):', MARGEM, 95],
-    ['Data da saída:', MARGEM + 135, 35],
-    ['Veículo / placa:', MARGEM + 205, 45],
+  const campos: [string, number][] = [
+    ['Entrevistador(a):', 62],
+    ['Acompanhante:', 58],
+    ['Data:', 24],
+    ['Veículo / placa:', 30],
   ];
-  for (const [rotulo, x, comprimento] of campos) {
+  let x = MARGEM;
+  for (const [rotulo, comprimento] of campos) {
     doc.text(rotulo, x, yCampos);
     const inicio = x + doc.getTextWidth(rotulo) + 2;
     doc.setDrawColor(150, 150, 150);
     doc.line(inicio, yCampos + 0.8, inicio + comprimento, yCampos + 0.8);
+    x = inicio + comprimento + 6;
   }
 
   const paginaDaLinha: number[] = [];
@@ -207,41 +213,11 @@ export async function gerarPdfRoteiro(opcoes: OpcoesPdfRoteiro): Promise<Blob> {
     const orfaos = linhas.titulosBairro.filter(
       (t) => t > 0 && !quebrarAntes.has(t) && paginaDaLinha[t] !== paginaDaLinha[t + 1],
     );
-    if (orfaos.length === 0 || tentativa >= 20) return doc.output('blob');
+    if (orfaos.length === 0 || tentativa >= 20) {
+      if (opcoes.formularios) adicionarFormularios(doc, opcoes.visitas, opcoes.formularios, false);
+      return doc.output('blob');
+    }
     // Corrige um por vez: mover um título muda a posição de todos os seguintes.
     quebrarAntes.add(orfaos[0]);
   }
-}
-
-/**
- * Exibe o PDF na aba aberta previamente (aberta no clique, para não ser barrada pelo
- * bloqueador de pop-ups). Se a aba não existir, baixa o arquivo.
- */
-export function mostrarPdf(blob: Blob, janela: Window | null, nomeArquivo: string): 'aberto' | 'baixado' {
-  const url = URL.createObjectURL(blob);
-  // Mantém o endereço válido por um tempo para o visualizador e eventuais recarregamentos.
-  setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
-  if (janela && !janela.closed) {
-    janela.location.href = url;
-    return 'aberto';
-  }
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nomeArquivo;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  return 'baixado';
-}
-
-/** Abre uma aba vazia com aviso de carregamento; precisa ser chamada direto no clique. */
-export function abrirAbaParaPdf(): Window | null {
-  const janela = window.open('', '_blank');
-  if (janela) {
-    janela.document.title = 'Gerando PDF...';
-    janela.document.body.style.font = '16px system-ui, sans-serif';
-    janela.document.body.style.padding = '24px';
-    janela.document.body.textContent = 'Gerando o PDF do roteiro...';
-  }
-  return janela;
 }

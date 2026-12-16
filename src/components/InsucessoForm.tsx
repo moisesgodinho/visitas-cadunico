@@ -5,30 +5,50 @@ import {
   LABEL_MOTIVO,
   LABEL_MOTIVO_INSUCESSO,
   ORIENTACAO_INSUCESSO,
-  TENTATIVAS_PARA_COMUNICAR,
 } from '../constants';
 import { LIMITE_OUTRO_MOTIVO, LIMITE_TEXTO_CAMPO } from '../types';
-import type { MotivoInsucesso, TentativaDados, VisitaPriorizada } from '../types';
+import type {
+  Configuracao,
+  Entrevistador,
+  FormularioCampo,
+  MotivoInsucesso,
+  TentativaDados,
+  VisitaPriorizada,
+} from '../types';
+import { abrirComunicacaoOficial } from '../utils/comunicacaoOficial';
+import { limparFormulario, sugerirFormulario, validarFormulario } from '../utils/formularioCampo';
+import type { ErrosFormulario } from '../utils/formularioCampo';
+import { CamposFormularioCampo } from './CamposFormularioCampo';
+import { LinkNorma } from './LinkNorma';
 import { formatarCPF } from '../utils/cpf';
+import { descreverTelefones } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
 import { Icone } from './Icone';
 import { Modal } from './Modal';
 
 interface Props {
   visita: VisitaPriorizada;
+  config: Configuracao;
   onConfirmar: (dados: TentativaDados) => void;
+  /** Guarda o item 7 como padrão deste computador. */
+  onLembrarEntrevistador: (entrevistador: Entrevistador) => void;
+  /** Mensagem rápida (toast) da aplicação. */
+  onAvisar: (mensagem: string) => void;
   onFechar: () => void;
 }
 
 type Erros = Partial<Record<'data' | 'motivo' | 'outro', string>>;
 
 /** Registro de entrevista não realizada, com os motivos do item 3.2 do Formulário de Campo. */
-export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
+export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevistador, onAvisar, onFechar }: Props) {
   const uid = useId();
   const [data, setData] = useState(isoParaBR(hojeISO()));
   const [motivo, setMotivo] = useState<MotivoInsucesso | null>(null);
   const [outroMotivo, setOutroMotivo] = useState('');
   const [observacoes, setObservacoes] = useState('');
+  const [comunicacao, setComunicacao] = useState(false);
+  const [formulario, setFormulario] = useState<FormularioCampo>(() => sugerirFormulario(visita, config.entrevistador));
+  const [lembrar, setLembrar] = useState(true);
   const [tentouSalvar, setTentouSalvar] = useState(false);
 
   const anteriores = visita.tentativas?.length ?? 0;
@@ -47,17 +67,39 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
   }
 
   const erros: Erros = tentouSalvar ? validar() : {};
+  const errosFormulario: ErrosFormulario = tentouSalvar ? validarFormulario(formulario) : {};
 
   function enviar(ev: FormEvent) {
     ev.preventDefault();
     setTentouSalvar(true);
-    if (Object.keys(validar()).length > 0 || !motivo) {
+    if (Object.keys(validar()).length > 0 || Object.keys(validarFormulario(formulario)).length > 0 || !motivo) {
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>('.form-insucesso .campo-erro :is(input, textarea)')?.focus();
       });
       return;
     }
-    onConfirmar({ data: brParaISO(data)!, motivo, outroMotivo, observacoes });
+    if (lembrar) onLembrarEntrevistador(limparFormulario(formulario).entrevistador);
+    onConfirmar({
+      data: brParaISO(data)!,
+      motivo,
+      outroMotivo,
+      observacoes,
+      comunicacaoOficial: motivo === 'RUF_NAO_LOCALIZADO' ? comunicacao : undefined,
+      formulario,
+    });
+  }
+
+  async function imprimirComunicacao() {
+    try {
+      const r = await abrirComunicacaoOficial({
+        nomeRuf: visita.nome,
+        orgao: config.orgao,
+        enderecoPosto: config.enderecoPosto,
+      });
+      onAvisar(r === 'aberto' ? 'Comunicação Oficial aberta em nova aba.' : 'Comunicação Oficial baixada.');
+    } catch {
+      onAvisar('Não foi possível gerar a Comunicação Oficial.');
+    }
   }
 
   const orientacao = motivo ? ORIENTACAO_INSUCESSO[motivo] : undefined;
@@ -69,7 +111,7 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
       onFechar={onFechar}
       subtitulo={
         <span className="texto-suave">
-          Entrevista não realizada, conforme o item 3.2 do Formulário de Campo (Anexo II).
+          Entrevista não realizada, conforme o item 3.2 do Formulário de Campo (<LinkNorma id="ANEXO_II" />).
         </span>
       }
       rodape={
@@ -101,6 +143,18 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
               <dt>CPF</dt>
               <dd>{formatarCPF(visita.cpf)}</dd>
             </div>
+            {visita.prontuario && (
+              <div>
+                <dt>Prontuário</dt>
+                <dd>{visita.prontuario}</dd>
+              </div>
+            )}
+            {visita.telefones.length > 0 && (
+              <div>
+                <dt>Telefones</dt>
+                <dd>{descreverTelefones(visita.telefones)}</dd>
+              </div>
+            )}
             <div>
               <dt>Endereço</dt>
               <dd>
@@ -114,7 +168,7 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
             </div>
           </dl>
           {anteriores > 0 && (
-            <p className={`aviso-tentativas${numeroTentativa >= TENTATIVAS_PARA_COMUNICAR ? ' critico' : ''}`}>
+            <p className={`aviso-tentativas${numeroTentativa >= config.tentativasParaComunicar ? ' critico' : ''}`}>
               <Icone nome="alerta" tamanho={16} />
               {anteriores} tentativa(s) anterior(es) sem sucesso
               {visita.tentativas?.length
@@ -140,8 +194,17 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
           </label>
         </fieldset>
 
+        <CamposFormularioCampo
+          valor={formulario}
+          onChange={setFormulario}
+          erros={errosFormulario}
+          lembrar={lembrar}
+          onLembrar={setLembrar}
+          parte="motivos"
+        />
+
         <fieldset className={erros.motivo || erros.outro ? 'campo-erro' : undefined}>
-          <legend>Motivo da entrevista não realizada *</legend>
+          <legend>3.2 Motivo da entrevista não realizada *</legend>
           <div className="grupos-insucesso" role="radiogroup" aria-label="Motivo da entrevista não realizada">
             {GRUPOS_INSUCESSO.map((g) => (
               <div key={g.titulo} className="grupo-insucesso">
@@ -182,7 +245,26 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
 
           {orientacao && (
             <div className="orientacao-insucesso" role="note">
-              <strong>Encaminhamento previsto (Anexo I):</strong> {orientacao}
+              <strong>
+                Orientação (<LinkNorma id="ANEXO_I">IN SAGICAD/MDS nº 23/2026, Anexo I</LinkNorma>):
+              </strong>{' '}
+              {orientacao}
+            </div>
+          )}
+
+          {motivo === 'RUF_NAO_LOCALIZADO' && (
+            <div className="comunicacao-oficial">
+              <label className={`check-cartao${comunicacao ? ' marcado' : ''}`}>
+                <input type="checkbox" checked={comunicacao} onChange={(e) => setComunicacao(e.target.checked)} />
+                <span>
+                  <strong>Comunicação Oficial deixada no domicílio</strong> (<LinkNorma id="ANEXO_III" />), convocando o RUF a comparecer
+                  ao posto do Cadastro Único.
+                </span>
+              </label>
+              <button type="button" className="btn btn-pequeno" onClick={imprimirComunicacao}>
+                <Icone nome="imprimir" tamanho={16} />
+                Imprimir Comunicação Oficial
+              </button>
             </div>
           )}
         </fieldset>
@@ -206,6 +288,15 @@ export function InsucessoForm({ visita, onConfirmar, onFechar }: Props) {
             </span>
           </div>
         </fieldset>
+
+        <CamposFormularioCampo
+          valor={formulario}
+          onChange={setFormulario}
+          erros={errosFormulario}
+          lembrar={lembrar}
+          onLembrar={setLembrar}
+          parte="encaminhamentos"
+        />
       </form>
     </Modal>
   );

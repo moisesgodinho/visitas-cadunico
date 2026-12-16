@@ -1,27 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { criarVisitasExemplo } from '../data/mocks';
 import { LIMITE_TEXTO_CAMPO } from '../types';
-import type { Visita } from '../types';
+import type { FormularioCampo, Visita } from '../types';
+import { criarBusca } from './filtros';
+import { mesesComRegistros, nomeDoMes, resumirMes } from './resumoMensal';
+import { descreverTelefones, formatarTelefone, validarTelefone } from './telefone';
 import { comStatus, descreverTentativa, normalizarVisitas, registrarTentativa, regularizarVisita } from './visitas';
 
 const base = criarVisitasExemplo(new Date(2026, 11, 15)).find((v) => v.status === 'PENDENTE')!;
 const AGORA = '2026-12-15T13:00:00.000Z';
+const FORM: FormularioCampo = {
+  motivosDomicilio: ['QUALIFICACAO'],
+  outroMotivoDomicilio: 'ignorado',
+  encaminhamentos: ['POSTO'],
+  outroEncaminhamento: '',
+  entrevistador: { nome: ' Ana  Souza ', cpf: '529.982.247-25', unidade: 'CRAS Centro', telefone: '(31) 3245-0000', email: 'ana@exemplo.gov.br' },
+};
+const FORM_LIMPO: FormularioCampo = {
+  ...FORM,
+  outroMotivoDomicilio: '',
+  entrevistador: { nome: 'Ana Souza', cpf: '52998224725', unidade: 'CRAS Centro', telefone: '3132450000', email: 'ana@exemplo.gov.br' },
+};
 
 describe('Regularização (Formulário de Campo)', () => {
   it('marca como Visitado com data e itens 4 e 5', () => {
-    const v = regularizarVisita(base, { dataVisita: '2026-12-14', informacoes: '  Casa simples. ', conclusoes: 'Ok' }, AGORA);
+    const v = regularizarVisita(base, { dataVisita: '2026-12-14', informacoes: '  Casa simples. ', conclusoes: 'Ok', formulario: FORM }, AGORA);
     expect(v.status).toBe('VISITADO');
-    expect(v.regularizacao).toEqual({ dataVisita: '2026-12-14', informacoes: 'Casa simples.', conclusoes: 'Ok', registradoEm: AGORA });
+    expect(v.regularizacao).toEqual({
+      dataVisita: '2026-12-14',
+      informacoes: 'Casa simples.',
+      conclusoes: 'Ok',
+      indicioIrregularidade: false,
+      formulario: FORM_LIMPO,
+      registradoEm: AGORA,
+    });
   });
 
   it('guarda o registro no histórico quando volta para a fila', () => {
-    const visitada = regularizarVisita(base, { dataVisita: '2026-12-14', informacoes: 'a', conclusoes: 'b' }, AGORA);
+    const visitada = regularizarVisita(base, { dataVisita: '2026-12-14', informacoes: 'a', conclusoes: 'b', formulario: FORM }, AGORA);
     const reaberta = comStatus(visitada, 'PENDENTE');
     expect(reaberta.status).toBe('PENDENTE');
     expect(reaberta.regularizacao).toBeUndefined();
     expect(reaberta.regularizacoesAnteriores).toHaveLength(1);
 
-    const nova = regularizarVisita(reaberta, { dataVisita: '2026-12-15', informacoes: 'c', conclusoes: 'd' }, AGORA);
+    const nova = regularizarVisita(reaberta, { dataVisita: '2026-12-15', informacoes: 'c', conclusoes: 'd', formulario: FORM }, AGORA);
     expect(comStatus(nova, 'EM_ROTA').regularizacoesAnteriores).toHaveLength(2);
   });
 
@@ -51,21 +73,38 @@ describe('Visita sem sucesso (item 3.2 do Formulário de Campo)', () => {
   it('registra a tentativa e devolve a visita em rota para Pendente', () => {
     const v = registrarTentativa(
       emRota,
-      { data: '2026-12-14', motivo: 'RUF_NAO_LOCALIZADO', outroMotivo: 'ignorado', observacoes: ' Ninguém em casa. ' },
+      {
+        data: '2026-12-14',
+        motivo: 'RUF_NAO_LOCALIZADO',
+        outroMotivo: 'ignorado',
+        observacoes: ' Ninguém em casa. ',
+        comunicacaoOficial: true,
+        formulario: FORM,
+      },
       AGORA,
     );
     expect(v.status).toBe('PENDENTE');
     expect(v.tentativas).toEqual([
-      { data: '2026-12-14', motivo: 'RUF_NAO_LOCALIZADO', outroMotivo: '', observacoes: 'Ninguém em casa.', registradoEm: AGORA },
+      {
+        data: '2026-12-14',
+        motivo: 'RUF_NAO_LOCALIZADO',
+        outroMotivo: '',
+        observacoes: 'Ninguém em casa.',
+        comunicacaoOficial: true,
+        registradoEm: AGORA,
+        formulario: FORM_LIMPO,
+      },
     ]);
   });
 
   it('acumula as tentativas e descreve o "Outro(s) motivo(s)"', () => {
-    const t1 = registrarTentativa(emRota, { data: '2026-12-10', motivo: 'RUF_RECUSOU', outroMotivo: '', observacoes: '' }, AGORA);
-    const t2 = registrarTentativa(t1, { data: '2026-12-14', motivo: 'OUTRO', outroMotivo: ' Cão bravo ', observacoes: '' }, AGORA);
+    const t1 = registrarTentativa(emRota, { data: '2026-12-10', motivo: 'RUF_RECUSOU', outroMotivo: '', observacoes: '', comunicacaoOficial: true, formulario: FORM }, AGORA);
+    const t2 = registrarTentativa(t1, { data: '2026-12-14', motivo: 'OUTRO', outroMotivo: ' Cão bravo ', observacoes: '', formulario: FORM }, AGORA);
     expect(t2.tentativas).toHaveLength(2);
     expect(descreverTentativa(t2.tentativas![1])).toBe('Outro: Cão bravo');
     expect(descreverTentativa(t2.tentativas![0])).not.toMatch(/^Outro/);
+    // A Comunicação Oficial só se aplica ao RUF não localizado.
+    expect(t1.tentativas![0]).not.toHaveProperty('comunicacaoOficial');
   });
 
   it('tentativas dos dados de exemplo são posteriores à solicitação e não futuras', () => {
@@ -77,5 +116,81 @@ describe('Visita sem sucesso (item 3.2 do Formulário de Campo)', () => {
         expect(t.data >= v.dataSolicitacao && t.data <= hoje).toBe(true);
       }
     }
+  });
+});
+
+describe('Telefones e prontuário', () => {
+  it('aplica a máscara de fixo e de celular', () => {
+    expect(formatarTelefone('31')).toBe('(31');
+    expect(formatarTelefone('3132451180')).toBe('(31) 3245-1180');
+    expect(formatarTelefone('31988127745')).toBe('(31) 98812-7745');
+    expect(formatarTelefone('(31) 98812-77459999')).toBe('(31) 98812-7745');
+  });
+
+  it('exige DDD + número', () => {
+    expect(validarTelefone('(31) 3245-1180')).toBe(true);
+    expect(validarTelefone('(31) 98812-7745')).toBe(true);
+    expect(validarTelefone('98812-7745')).toBe(false);
+  });
+
+  it('descreve os telefones marcando os de recado', () => {
+    expect(
+      descreverTelefones([
+        { numero: '31988127745', recado: false },
+        { numero: '3132451180', recado: true },
+      ]),
+    ).toBe('(31) 98812-7745; (31) 3245-1180 (recado)');
+  });
+
+  it('dados gravados antes dos campos novos ficam com telefones e prontuário vazios', () => {
+    const { telefones: _t, prontuario: _p, ...antiga } = criarVisitasExemplo()[0];
+    const [v] = normalizarVisitas([antiga]);
+    expect(v.telefones).toEqual([]);
+    expect(v.prontuario).toBe('');
+  });
+
+  it('a busca encontra por telefone e por prontuário', () => {
+    const v = criarVisitasExemplo()[0];
+    expect(criarBusca('(31) 98812')(v)).toBe(true);
+    expect(criarBusca(v.prontuario)(v)).toBe(true);
+    expect(criarBusca('(31) 00000')(v)).toBe(false);
+  });
+});
+
+describe('Resumo mensal das visitas', () => {
+  it('conta realizadas, não realizadas por motivo, comunicações e indícios do mês', () => {
+    const v1 = regularizarVisita(
+      registrarTentativa(
+        { ...base, tentativas: undefined },
+        { data: '2026-11-28', motivo: 'RUF_NAO_LOCALIZADO', outroMotivo: '', observacoes: '', comunicacaoOficial: true, formulario: FORM },
+        AGORA,
+      ),
+      { dataVisita: '2026-12-03', informacoes: 'a', conclusoes: 'b', indicioIrregularidade: true, formulario: FORM },
+      AGORA,
+    );
+    const v2 = registrarTentativa(
+      registrarTentativa(
+        { ...base, id: 'outra', tentativas: undefined },
+        { data: '2026-12-02', motivo: 'RUF_RECUSOU', outroMotivo: '', observacoes: '', formulario: FORM },
+        AGORA,
+      ),
+      { data: '2026-12-09', motivo: 'RUF_NAO_LOCALIZADO', outroMotivo: '', observacoes: '', comunicacaoOficial: true, formulario: FORM },
+      AGORA,
+    );
+    // A visita reaberta mantém o registro anterior, que continua contando no mês em que aconteceu.
+    const reaberta = comStatus(v1, 'PENDENTE');
+
+    const dez = resumirMes([reaberta, v2], '2026-12');
+    expect(dez.realizadas).toBe(1);
+    expect(dez.indicios).toBe(1);
+    expect(dez.naoRealizadas).toBe(2);
+    expect(dez.comunicacoesOficiais).toBe(1);
+    expect(dez.porMotivo).toEqual([
+      { motivo: 'RUF_NAO_LOCALIZADO', quantidade: 1 },
+      { motivo: 'RUF_RECUSOU', quantidade: 1 },
+    ]);
+    expect(resumirMes([reaberta, v2], '2026-11')).toMatchObject({ realizadas: 0, naoRealizadas: 1, comunicacoesOficiais: 1 });
+    expect(mesesComRegistros([reaberta, v2], '2027-01')).toEqual(['2027-01', '2026-12', '2026-11']);
+    expect(nomeDoMes('2026-03')).toBe('Março/2026');
   });
 });

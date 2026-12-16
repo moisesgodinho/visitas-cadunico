@@ -1,15 +1,18 @@
 import {
   LIMITE_ALTA,
   LIMITE_MEDIA,
+  LIMITE_PONTOS_DESATUALIZACAO,
+  PONTOS_POR_MES_DESATUALIZADO,
   PONTOS_CONDICAO,
   PONTOS_MOTIVO,
   PONTOS_STATUS_BENEFICIO,
 } from '../constants';
 import type { DetalheScore, NivelPrioridade, Regiao, Visita, VisitaPriorizada } from '../types';
-import { diasDesde } from './date';
+import { diasDesde, mesesDesde } from './date';
 import { encontrarRegiao } from './regioes';
 
-type DadosScore = Pick<Visita, 'dataSolicitacao' | 'motivo' | 'statusBeneficio' | 'condicoes'>;
+type DadosScore = Pick<Visita, 'dataSolicitacao' | 'motivo' | 'statusBeneficio' | 'condicoes'> &
+  Partial<Pick<Visita, 'ultimaAtualizacao'>>;
 
 export function detalharScore(v: DadosScore, hoje: Date = new Date()): DetalheScore {
   const beneficio = PONTOS_STATUS_BENEFICIO[v.statusBeneficio] ?? 0;
@@ -17,7 +20,18 @@ export function detalharScore(v: DadosScore, hoje: Date = new Date()): DetalheSc
   // Set evita contar a mesma condição duas vezes caso o dado venha duplicado.
   const condicoes = [...new Set(v.condicoes)].reduce((soma, c) => soma + (PONTOS_CONDICAO[c] ?? 0), 0);
   const espera = diasDesde(v.dataSolicitacao, hoje);
-  return { beneficio, motivo, condicoes, espera, total: beneficio + motivo + condicoes + espera };
+  // Prioriza cadastros desatualizados há mais tempo (IN SAGICAD/MDS nº 23/2026, Anexo I, item 6.1.2).
+  const desatualizacao = v.ultimaAtualizacao
+    ? Math.min(LIMITE_PONTOS_DESATUALIZACAO, mesesDesde(v.ultimaAtualizacao, hoje) * PONTOS_POR_MES_DESATUALIZADO)
+    : 0;
+  return {
+    beneficio,
+    motivo,
+    condicoes,
+    espera,
+    desatualizacao,
+    total: beneficio + motivo + condicoes + espera + desatualizacao,
+  };
 }
 
 export function calcularScore(v: DadosScore, hoje: Date = new Date()): number {

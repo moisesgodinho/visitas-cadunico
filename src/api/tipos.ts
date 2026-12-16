@@ -1,0 +1,107 @@
+import type { Entrevistador, Regiao, Visita, VisitaDados } from '../types';
+
+/** Tipos trocados entre o navegador e o servidor (API em /api). */
+
+export type Perfil = 'ADMIN' | 'TECNICO';
+
+export const LABEL_PERFIL: Record<Perfil, string> = {
+  ADMIN: 'Administrador(a)',
+  TECNICO: 'Técnico(a)',
+};
+
+/** Usuário da sessão atual. */
+export interface Eu {
+  id: number;
+  login: string;
+  nome: string;
+  perfil: Perfil;
+  /** Senha provisória: precisa trocar antes de usar o sistema. */
+  trocarSenha: boolean;
+  /** Entrevistador padrão (item 7 do Formulário de Campo) desta pessoa. */
+  entrevistador: Entrevistador;
+}
+
+/** Configurações compartilhadas por toda a equipe (só o administrador altera). */
+export interface ConfigGeral {
+  tentativasParaComunicar: number;
+  orgao: string;
+  enderecoPosto: string;
+  versao: number;
+}
+
+export interface RegioesServidor {
+  lista: Regiao[];
+  versao: number;
+}
+
+export interface DadosIniciais {
+  visitas: Visita[];
+  regioes: RegioesServidor;
+  config: ConfigGeral;
+  /** Marca de sincronização: pedir mudanças posteriores a ela. */
+  seq: number;
+}
+
+export interface Sincronizacao {
+  seq: number;
+  visitas: Visita[];
+  /** Ids de solicitações excluídas. */
+  excluidas: string[];
+  regioes?: RegioesServidor;
+  config?: ConfigGeral;
+}
+
+export interface NovaVisita {
+  dados: VisitaDados;
+}
+
+/** Alteração de uma solicitação: o registro completo e a versão em que ela se baseou. */
+export interface ItemAlteracao {
+  visita: Visita;
+  versao: number;
+}
+
+export interface UsuarioAdmin {
+  id: number;
+  login: string;
+  nome: string;
+  perfil: Perfil;
+  ativo: boolean;
+  trocarSenha: boolean;
+  criadoEm: string;
+  ultimoAcesso: string | null;
+}
+
+export interface UsuarioCriado {
+  usuario: UsuarioAdmin;
+  /** Senha provisória (mostrada uma única vez ao administrador). */
+  senhaProvisoria: string;
+}
+
+export interface Atividade {
+  id: number;
+  quando: string;
+  usuario: string;
+  acao: string;
+  detalhe: string;
+}
+
+export interface InfoServidor {
+  /** Endereços pelos quais a equipe pode abrir o sistema na rede. */
+  enderecos: string[];
+  backupsAutomaticos: { nome: string; tamanho: number; criadoEm: string }[];
+  pastaDados: string;
+}
+
+/** Corpo das respostas de erro. */
+export interface ErroResposta {
+  erro: string;
+  codigo?: string;
+  /** Em conflitos (409): o registro como está no servidor. */
+  atual?: Visita | RegioesServidor | ConfigGeral;
+  /** Em EXCLUIDA (409): o id da solicitação que não existe mais. */
+  id?: string;
+}
+
+/** Cabeçalho exigido em toda requisição que altera dados (proteção contra CSRF). */
+export const CABECALHO_API = 'x-visitas';

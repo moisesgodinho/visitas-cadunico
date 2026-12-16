@@ -1,15 +1,31 @@
-import { LABEL_CONDICAO, LABEL_MOTIVO } from '../constants';
+import { LABEL_CONDICAO, LABEL_DISPENSA, LABEL_MOTIVO } from '../constants';
+import type { ReactNode } from 'react';
 import type { VisitaPriorizada } from '../types';
 import { formatarCPF } from '../utils/cpf';
+import { formatarTelefone } from '../utils/telefone';
 import { BadgeBeneficio } from './Badges';
+import { Icone } from './Icone';
 
 /** Células compartilhadas entre as tabelas da Fila e dos Visitados. */
 
-export function CelulaPessoa({ v }: { v: VisitaPriorizada }) {
+export function CelulaPessoa({ v, children }: { v: VisitaPriorizada; children?: ReactNode }) {
   return (
     <td className="col-pessoa">
       <strong className="celula-destaque">{v.nome}</strong>
       <div className="texto-suave nowrap">CPF {formatarCPF(v.cpf)}</div>
+      {v.prontuario && <div className="texto-suave nowrap">Prontuário {v.prontuario}</div>}
+      {v.telefones.length > 0 && (
+        <ul className="lista-telefones">
+          {v.telefones.map((t) => (
+            <li key={t.numero}>
+              <Icone nome="telefone" tamanho={13} />
+              <a href={`tel:${t.numero}`}>{formatarTelefone(t.numero)}</a>
+              {t.recado && <span className="tag-recado">recado</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {children}
     </td>
   );
 }
@@ -34,13 +50,21 @@ export function CelulaMotivo({ v }: { v: VisitaPriorizada }) {
   return (
     <td className="col-motivo">
       {LABEL_MOTIVO[v.motivo]}
-      {v.condicoes.length > 0 && (
+      {(v.condicoes.length > 0 || v.dispensa) && (
         <div className="chips celula-linha">
           {v.condicoes.map((c) => (
             <span key={c} className={`chip${c === 'URGENCIA_TECNICA' ? ' chip-urgente' : ''}`}>
               {LABEL_CONDICAO[c]}
             </span>
           ))}
+          {v.dispensa && (
+            <span
+              className="chip chip-dispensa"
+              title={`Dispensa da entrevista em domicílio (IN 20/2026): ${LABEL_DISPENSA[v.dispensa]}`}
+            >
+              Dispensa: {LABEL_DISPENSA[v.dispensa]}
+            </span>
+          )}
         </div>
       )}
     </td>

@@ -15,6 +15,10 @@ function visita(parcial: Partial<Visita>): Visita {
     dataSolicitacao: '2026-12-15',
     nome: 'Fulano de Tal',
     cpf: '52998224725',
+    telefones: [],
+    prontuario: '',
+    ultimaAtualizacao: '',
+    dispensa: '',
     rua: 'Rua A',
     numero: '1',
     complemento: '',
@@ -84,7 +88,7 @@ describe('Pontuação', () => {
       }),
       HOJE,
     );
-    expect(d).toEqual({ beneficio: 50, motivo: 30, condicoes: 55, espera: 10, total: 145 });
+    expect(d).toEqual({ beneficio: 50, motivo: 30, condicoes: 55, espera: 10, desatualizacao: 0, total: 145 });
   });
 
   it('urgência técnica sozinha já garante prioridade alta', () => {

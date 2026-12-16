@@ -1,4 +1,7 @@
 node_modules
 dist
+dist-server
+pacote
+dados
 *.log
 .DS_Store

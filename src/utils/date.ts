@@ -52,6 +52,14 @@ export function diasDesde(iso: string, hoje: Date = new Date()): number {
   return Math.max(0, dias);
 }
 
+/** Meses completos entre a data ISO e hoje (nunca negativo). Ex.: 15/01 → 14/03 = 1 mês. */
+export function mesesDesde(iso: string, hoje: Date = new Date()): number {
+  const inicio = parseISOLocal(iso);
+  let meses = (hoje.getFullYear() - inicio.getFullYear()) * 12 + (hoje.getMonth() - inicio.getMonth());
+  if (hoje.getDate() < inicio.getDate()) meses -= 1;
+  return Math.max(0, meses);
+}
+
 export function adicionarDias(base: Date, dias: number): Date {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
   d.setDate(d.getDate() + dias);

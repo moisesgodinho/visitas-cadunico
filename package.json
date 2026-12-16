@@ -1,13 +1,14 @@
 {
   "name": "visitas-cadunico",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Gerenciamento e roteirização de visitas domiciliares do CadÚnico (uso em intranet).",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host --port 8080",
+    "servidor:dev": "vite build --ssr server/index.ts && node --disable-warning=ExperimentalWarning dist-server/servidor.mjs --porta 3001",
+    "build": "tsc --noEmit && vite build && vite build --ssr server/index.ts",
+    "pacote": "npm run build && node scripts/pacote.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -26,5 +27,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

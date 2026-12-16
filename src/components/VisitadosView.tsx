@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react';
-import type { Regiao, VisitaPriorizada } from '../types';
+import { LABEL_MOTIVO_INSUCESSO } from '../constants';
+import type { Regiao, Visita, VisitaPriorizada } from '../types';
 import { hojeISO, isoParaBR } from '../utils/date';
 import { exportarPlanilha } from '../utils/exportarExcel';
 import { SEM_REGIAO, correspondeRegiao, criarBusca } from '../utils/filtros';
+import { mesesComRegistros, nomeDoMes, resumirMes } from '../utils/resumoMensal';
 import { CelulaBeneficio, CelulaEndereco, CelulaMotivo, CelulaPessoa } from './Celulas';
 import { Icone } from './Icone';
+import { Select } from './Select';
 
 interface Props {
   /** Solicitações com situação Visitado, já ordenadas (mais recentes primeiro). */
   visitados: VisitaPriorizada[];
+  /** Todas as solicitações (as tentativas sem sucesso ficam nas que ainda estão na fila). */
+  todas: Visita[];
   regioes: Regiao[];
   onVoltarParaFila: (v: VisitaPriorizada) => void;
   onVerRegistro: (v: VisitaPriorizada) => void;
@@ -20,7 +25,57 @@ function dataVisita(v: VisitaPriorizada): string {
   return v.regularizacao ? isoParaBR(v.regularizacao.dataVisita) : '—';
 }
 
-export function VisitadosView({ visitados, regioes, onVoltarParaFila, onVerRegistro, onExcluir, avisar }: Props) {
+/** Resultado do mês: entrevistas realizadas e não realizadas por motivo (item 3 do Formulário de Campo). */
+function ResumoDoMes({ todas }: { todas: Visita[] }) {
+  const mesAtual = hojeISO().slice(0, 7);
+  const meses = useMemo(() => mesesComRegistros(todas, mesAtual), [todas, mesAtual]);
+  const [mes, setMes] = useState(mesAtual);
+  const r = useMemo(() => resumirMes(todas, mes), [todas, mes]);
+  return (
+    <section className="resumo-mes" aria-label="Resultado do mês">
+      <div className="resumo-mes-topo">
+        <h3>Resultado do mês</h3>
+        <Select
+          compacto
+          aria-label="Mês"
+          value={mes}
+          onChange={setMes}
+          opcoes={meses.map((m) => ({ value: m, label: nomeDoMes(m) }))}
+        />
+      </div>
+      <div className="resumo-mes-numeros">
+        <div className="resumo-numero resumo-sucesso">
+          <strong>{r.realizadas}</strong>
+          <span>Entrevistas realizadas</span>
+        </div>
+        <div className="resumo-numero resumo-alerta">
+          <strong>{r.naoRealizadas}</strong>
+          <span>Não realizadas</span>
+        </div>
+        <div className="resumo-numero">
+          <strong>{r.comunicacoesOficiais}</strong>
+          <span>Comunicações Oficiais deixadas</span>
+        </div>
+        <div className="resumo-numero">
+          <strong>{r.indicios}</strong>
+          <span>Indícios de irregularidade</span>
+        </div>
+      </div>
+      {r.porMotivo.length > 0 && (
+        <ul className="resumo-motivos">
+          {r.porMotivo.map((p) => (
+            <li key={p.motivo}>
+              <span>{LABEL_MOTIVO_INSUCESSO[p.motivo]}</span>
+              <strong>{p.quantidade}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function VisitadosView({ visitados, todas, regioes, onVoltarParaFila, onVerRegistro, onExcluir, avisar }: Props) {
   const [busca, setBusca] = useState('');
   const [regiao, setRegiao] = useState('');
   const [exportando, setExportando] = useState(false);
@@ -57,6 +112,8 @@ export function VisitadosView({ visitados, regioes, onVoltarParaFila, onVerRegis
 
   return (
     <section>
+      <ResumoDoMes todas={todas} />
+
       <div className="barra-ferramentas">
         <div className="filtros">
           <label className="campo campo-busca">
@@ -70,15 +127,15 @@ export function VisitadosView({ visitados, regioes, onVoltarParaFila, onVerRegis
           </label>
           <label className="campo">
             <span>Região</span>
-            <select value={regiao} onChange={(e) => setRegiao(e.target.value)}>
-              <option value="">Todas</option>
-              {regioes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.nome}
-                </option>
-              ))}
-              <option value={SEM_REGIAO}>Sem região</option>
-            </select>
+            <Select
+              value={regiao}
+              onChange={setRegiao}
+              opcoes={[
+                { value: '', label: 'Todas' },
+                ...regioes.map((r) => ({ value: r.id, label: r.nome })),
+                { value: SEM_REGIAO, label: 'Sem região' },
+              ]}
+            />
           </label>
           {temFiltro && (
             <button
@@ -116,8 +173,8 @@ export function VisitadosView({ visitados, regioes, onVoltarParaFila, onVerRegis
           </p>
         </div>
       ) : (
-        <div className="tabela-container">
-          <table className="tabela">
+        <div className="tabela-container cartoes">
+          <table className="tabela tabela-cartoes">
             <thead>
               <tr>
                 <th>Visitado em</th>
@@ -132,7 +189,7 @@ export function VisitadosView({ visitados, regioes, onVoltarParaFila, onVerRegis
             </thead>
             <tbody>
               {filtrada.map((v) => (
-                <tr key={v.id}>
+                <tr key={v.id} className="linha-visitado">
                   <td className="col-data">
                     <span className="selo-visitado" title="Data da visita">
                       <Icone nome="check" tamanho={14} /> {dataVisita(v)}

@@ -3,11 +3,15 @@ import type { FormEvent } from 'react';
 import type { Regiao, Visita } from '../types';
 import { gerarId } from '../utils/id';
 import { encontrarRegiao, mesmoBairro, normalizarBairro } from '../utils/regioes';
+import { Select } from './Select';
 
 interface Props {
   regioes: Regiao[];
   visitas: Visita[];
-  onAlterar: (regioes: Regiao[]) => void;
+  /** Grava a lista inteira (administrador). Sem ela, a tela fica só para consulta. */
+  onAlterar?: (regioes: Regiao[]) => Promise<boolean>;
+  /** Vincula um bairro sem região (qualquer perfil). */
+  onIncluirBairro: (regiaoId: string, bairro: string) => Promise<boolean>;
   avisar: (msg: string, tipo?: 'ok' | 'erro') => void;
 }
 
@@ -19,7 +23,9 @@ function separarBairros(texto: string): string[] {
     .filter(Boolean);
 }
 
-export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
+export function RegioesView({ regioes, visitas, onAlterar, onIncluirBairro, avisar }: Props) {
+  const podeEditar = !!onAlterar;
+  const alterar = (lista: Regiao[]) => void onAlterar?.(lista);
   const [novaRegiao, setNovaRegiao] = useState('');
 
   const pendentesPorRegiao = useMemo(() => {
@@ -52,7 +58,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
       avisar('Já existe uma região com esse nome.', 'erro');
       return;
     }
-    onAlterar([...regioes, { id: gerarId(), nome, bairros: [] }]);
+    alterar([...regioes, { id: gerarId(), nome, bairros: [] }]);
     setNovaRegiao('');
     avisar(`Região "${nome}" criada. Agora vincule os bairros.`);
   }
@@ -64,7 +70,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
       avisar('Já existe uma região com esse nome.', 'erro');
       return false;
     }
-    onAlterar(regioes.map((r) => (r.id === id ? { ...r, nome: limpo } : r)));
+    alterar(regioes.map((r) => (r.id === id ? { ...r, nome: limpo } : r)));
     return true;
   }
 
@@ -74,7 +80,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
       `Excluir a região "${regiao.nome}"?` +
       (pend > 0 ? `\n\n${pend} solicitação(ões) pendente(s) ficarão "Sem região".` : '');
     if (!window.confirm(msg)) return;
-    onAlterar(regioes.filter((r) => r.id !== regiao.id));
+    alterar(regioes.filter((r) => r.id !== regiao.id));
   }
 
   /** Adiciona bairros a uma região, recusando os que já pertencem a outra. Retorna true se algo foi adicionado. */
@@ -93,7 +99,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
     }
 
     if (adicionados.length > 0) {
-      onAlterar(
+      alterar(
         regioes.map((r) =>
           r.id === regiaoId
             ? { ...r, bairros: [...r.bairros, ...adicionados].sort((a, b) => a.localeCompare(b, 'pt-BR')) }
@@ -106,7 +112,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
   }
 
   function removerBairro(regiaoId: string, bairro: string) {
-    onAlterar(regioes.map((r) => (r.id === regiaoId ? { ...r, bairros: r.bairros.filter((b) => b !== bairro) } : r)));
+    alterar(regioes.map((r) => (r.id === regiaoId ? { ...r, bairros: r.bairros.filter((b) => b !== bairro) } : r)));
   }
 
   return (
@@ -117,7 +123,14 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
             Agrupe bairros próximos em regiões. A opção <em>Sugerir na Região</em> usa esse agrupamento para montar
             roteiros com visitas vizinhas. Cada bairro pode pertencer a apenas uma região.
           </p>
+          {!podeEditar && (
+            <p className="dica-campo aviso-somente-admin">
+              Somente o administrador cria, renomeia e exclui regiões. Bairros novos podem ser vinculados abaixo ou no
+              cadastro da solicitação.
+            </p>
+          )}
         </div>
+        {podeEditar && (
         <form className="nova-regiao" onSubmit={criarRegiao}>
           <label className="campo">
             <span>Nova região</span>
@@ -131,6 +144,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
             Criar região
           </button>
         </form>
+        )}
       </div>
 
       {bairrosSemRegiao.length > 0 && (
@@ -142,22 +156,17 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
                 <span key={b.nome} className="sem-regiao-item">
                   {b.nome} <small>({b.total})</small>
                   {regioes.length > 0 && (
-                    <select
+                    <Select
+                      compacto
                       value=""
+                      placeholder="Vincular a..."
                       aria-label={`Vincular ${b.nome} a uma região`}
-                      onChange={(e) => {
-                        if (e.target.value && adicionarBairros(e.target.value, b.nome)) {
-                          avisar(`"${b.nome}" vinculado à região.`);
-                        }
+                      opcoes={regioes.map((r) => ({ value: r.id, label: r.nome }))}
+                      onChange={(v) => {
+                        if (!v) return;
+                        void onIncluirBairro(v, b.nome).then((ok) => ok && avisar(`"${b.nome}" vinculado à região.`));
                       }}
-                    >
-                      <option value="">Vincular a...</option>
-                      {regioes.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.nome}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
                 </span>
               ))}
@@ -168,7 +177,10 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
 
       {regioes.length === 0 ? (
         <div className="vazio">
-          <p>Nenhuma região cadastrada. Crie a primeira região acima.</p>
+          <p>
+            Nenhuma região cadastrada.{' '}
+            {podeEditar ? 'Crie a primeira região acima.' : 'Peça ao administrador para criar as regiões.'}
+          </p>
         </div>
       ) : (
         <div className="regioes-grade">
@@ -177,6 +189,7 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
               key={r.id}
               regiao={r}
               pendentes={pendentesPorRegiao.get(r.id) ?? 0}
+              podeEditar={podeEditar}
               onRenomear={(nome) => renomear(r.id, nome)}
               onExcluir={() => excluir(r)}
               onAdicionar={(texto) => adicionarBairros(r.id, texto)}
@@ -192,15 +205,22 @@ export function RegioesView({ regioes, visitas, onAlterar, avisar }: Props) {
 interface CartaoProps {
   regiao: Regiao;
   pendentes: number;
+  podeEditar: boolean;
   onRenomear: (nome: string) => boolean;
   onExcluir: () => void;
   onAdicionar: (texto: string) => boolean;
   onRemoverBairro: (bairro: string) => void;
 }
 
-function CartaoRegiao({ regiao, pendentes, onRenomear, onExcluir, onAdicionar, onRemoverBairro }: CartaoProps) {
+function CartaoRegiao({ regiao, pendentes, podeEditar, onRenomear, onExcluir, onAdicionar, onRemoverBairro }: CartaoProps) {
   const [nome, setNome] = useState(regiao.nome);
   const [novoBairro, setNovoBairro] = useState('');
+  // Acompanha renomeações feitas por outra pessoa (ou desfeitas por erro ao salvar).
+  const [nomeOriginal, setNomeOriginal] = useState(regiao.nome);
+  if (nomeOriginal !== regiao.nome) {
+    setNomeOriginal(regiao.nome);
+    setNome(regiao.nome);
+  }
 
   function confirmarNome() {
     if (nome.trim() === regiao.nome) return;
@@ -215,6 +235,7 @@ function CartaoRegiao({ regiao, pendentes, onRenomear, onExcluir, onAdicionar, o
   return (
     <article className="cartao-regiao">
       <header>
+        {podeEditar ? (
         <input
           className="input-titulo"
           value={nome}
@@ -227,9 +248,14 @@ function CartaoRegiao({ regiao, pendentes, onRenomear, onExcluir, onAdicionar, o
           aria-label="Nome da região"
           title="Clique para renomear"
         />
-        <button type="button" className="btn btn-pequeno btn-perigo" onClick={onExcluir}>
-          Excluir
-        </button>
+        ) : (
+          <h3 className="titulo-regiao">{regiao.nome}</h3>
+        )}
+        {podeEditar && (
+          <button type="button" className="btn btn-pequeno btn-perigo" onClick={onExcluir}>
+            Excluir
+          </button>
+        )}
       </header>
       <p className="texto-suave">
         {regiao.bairros.length} bairro(s) · {pendentes} visita(s) pendente(s)
@@ -237,14 +263,17 @@ function CartaoRegiao({ regiao, pendentes, onRenomear, onExcluir, onAdicionar, o
       <div className="chips">
         {regiao.bairros.length === 0 && <span className="texto-suave">Nenhum bairro vinculado.</span>}
         {regiao.bairros.map((b) => (
-          <span key={b} className="chip chip-removivel">
+          <span key={b} className={`chip${podeEditar ? ' chip-removivel' : ''}`}>
             {b}
-            <button type="button" onClick={() => onRemoverBairro(b)} aria-label={`Remover bairro ${b}`}>
-              ×
-            </button>
+            {podeEditar && (
+              <button type="button" onClick={() => onRemoverBairro(b)} aria-label={`Remover bairro ${b}`}>
+                ×
+              </button>
+            )}
           </span>
         ))}
       </div>
+      {podeEditar && (
       <form className="adicionar-bairro" onSubmit={adicionar}>
         <input
           value={novoBairro}
@@ -257,6 +286,7 @@ function CartaoRegiao({ regiao, pendentes, onRenomear, onExcluir, onAdicionar, o
           Adicionar
         </button>
       </form>
+      )}
     </article>
   );
 }

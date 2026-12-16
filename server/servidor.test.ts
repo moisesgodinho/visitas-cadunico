@@ -1,0 +1,218 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { createServer } from 'node:http';
+import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { DadosIniciais, Eu, Sincronizacao, UsuarioCriado } from '../src/api/tipos';
+import { criarVisitasExemplo } from '../src/data/mocks';
+import type { Visita, VisitaDados } from '../src/types';
+import { criarApp } from './app';
+import { abrirBanco } from './banco';
+import type { Banco } from './banco';
+import { criarUsuario } from './usuarios';
+
+let servidor: Server;
+let base = '';
+let db: Banco;
+let senhaAdmin = '';
+
+/** Cliente HTTP com cookie de sessão, como um navegador. */
+class Cliente {
+  cookie = '';
+  async req(metodo: string, caminho: string, corpo?: unknown, extra: Record<string, string> = {}) {
+    const headers: Record<string, string> = { 'x-visitas': '1', ...extra };
+    if (this.cookie) headers.cookie = this.cookie;
+    if (corpo !== undefined) headers['content-type'] = 'application/json';
+    const r = await fetch(base + caminho, { method: metodo, headers, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+    const sc = r.headers.get('set-cookie');
+    if (sc) this.cookie = sc.split(';')[0];
+    const texto = await r.text();
+    return { status: r.status, corpo: texto ? JSON.parse(texto) : null, headers: r.headers };
+  }
+  async entrar(login: string, senha: string) {
+    return this.req('POST', '/api/entrar', { login, senha });
+  }
+}
+
+async function contaPronta(login: string, provisoria: string, nova: string) {
+  const c = new Cliente();
+  expect((await c.entrar(login, provisoria)).status).toBe(200);
+  expect((await c.req('POST', '/api/eu/senha', { senhaAtual: provisoria, novaSenha: nova })).status).toBe(200);
+  return c;
+}
+
+const exemplo = criarVisitasExemplo(new Date(2026, 11, 15)).find((v) => v.status === 'PENDENTE')!;
+function dadosNova(cpf = exemplo.cpf): VisitaDados {
+  const { id: _i, criadoEm: _c, atualizadoEm: _a, tentativas: _t, ...d } = exemplo;
+  return { ...d, cpf, status: 'PENDENTE' };
+}
+
+beforeAll(async () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'visitas-teste-'));
+  const site = join(pasta, 'site');
+  mkdirSync(site, { recursive: true });
+  writeFileSync(join(site, 'index.html'), '<!doctype html><title>Visitas</title>');
+  writeFileSync(join(pasta, 'segredo.txt'), 'não deveria sair');
+  db = abrirBanco(':memory:');
+  senhaAdmin = (await criarUsuario(db, null, { login: 'admin', nome: 'Admin Teste', perfil: 'ADMIN' })).senhaProvisoria;
+  servidor = createServer(
+    criarApp({ banco: db, pastaSite: site, pastaDados: pasta, pastaBackups: join(pasta, 'backups'), porta: 0, versaoApp: 'teste' }),
+  );
+  await new Promise<void>((ok) => servidor.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+});
+
+afterAll(() => {
+  servidor.close();
+  db.close();
+});
+
+describe('Servidor: acesso', () => {
+  let admin: Cliente;
+
+  it('exige login, recusa senha errada e obriga a trocar a senha provisória', async () => {
+    const anon = new Cliente();
+    expect((await anon.req('GET', '/api/dados')).status).toBe(401);
+    expect((await anon.entrar('admin', 'errada')).status).toBe(401);
+
+    admin = new Cliente();
+    const r = await admin.entrar('ADMIN', senhaAdmin);
+    expect(r.status).toBe(200);
+    expect((r.corpo as Eu).trocarSenha).toBe(true);
+    expect(r.headers.get('set-cookie')).toMatch(/HttpOnly; SameSite=Strict/);
+    expect((await admin.req('GET', '/api/dados')).corpo.codigo).toBe('TROCAR_SENHA');
+
+    const fraca = await admin.req('POST', '/api/eu/senha', { senhaAtual: senhaAdmin, novaSenha: '12345678' });
+    expect(fraca.status).toBe(400);
+    const ok = await admin.req('POST', '/api/eu/senha', { senhaAtual: senhaAdmin, novaSenha: 'Senha-nova-2026' });
+    expect(ok.status).toBe(200);
+    expect((await admin.req('GET', '/api/dados')).status).toBe(200);
+  });
+
+  it('recusa alterações sem o cabeçalho do sistema ou de outra origem (CSRF)', async () => {
+    const semCabecalho = await fetch(base + '/api/visitas', {
+      method: 'POST',
+      headers: { cookie: admin.cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ dados: dadosNova() }),
+    });
+    expect(semCabecalho.status).toBe(403);
+    const outraOrigem = await admin.req('POST', '/api/visitas', { dados: dadosNova() }, { origin: 'https://site-malicioso.com' });
+    expect(outraOrigem.status).toBe(403);
+  });
+
+  it('técnico não acessa a administração; conta desativada perde a sessão', async () => {
+    const criado = (await admin.req('POST', '/api/usuarios', { login: 'ana.souza', nome: 'Ana Souza', perfil: 'TECNICO' }))
+      .corpo as UsuarioCriado;
+    expect(criado.senhaProvisoria).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+    expect((await admin.req('POST', '/api/usuarios', { login: 'Ana.Souza', nome: 'Outra', perfil: 'TECNICO' })).status).toBe(409);
+
+    const tec = await contaPronta('ana.souza', criado.senhaProvisoria, 'Ana-senha-123');
+    expect((await tec.req('GET', '/api/usuarios')).status).toBe(403);
+    expect((await tec.req('PUT', '/api/config', { tentativasParaComunicar: 4, versao: 0 })).status).toBe(403);
+    expect((await tec.req('GET', '/api/dados')).status).toBe(200);
+
+    expect((await admin.req('PUT', `/api/usuarios/${criado.usuario.id}`, { ativo: false })).status).toBe(200);
+    expect((await tec.req('GET', '/api/dados')).status).toBe(401);
+    expect((await new Cliente().entrar('ana.souza', 'Ana-senha-123')).status).toBe(401);
+  });
+
+  it('admin não pode se desativar nem deixar o sistema sem administrador', async () => {
+    const eu = (await admin.req('GET', '/api/eu')).corpo as Eu;
+    expect((await admin.req('PUT', `/api/usuarios/${eu.id}`, { ativo: false })).status).toBe(400);
+    expect((await admin.req('PUT', `/api/usuarios/${eu.id}`, { perfil: 'TECNICO' })).status).toBe(400);
+  });
+
+  it('bloqueia após 5 senhas erradas seguidas', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const alvo = (await admin.req('POST', '/api/usuarios', { login: 'alvo', nome: 'Conta Alvo', perfil: 'TECNICO' }))
+      .corpo as UsuarioCriado;
+    const c = new Cliente();
+    for (let i = 0; i < 5; i++) expect((await c.entrar('alvo', 'chute-errado')).status).toBe(401);
+    // Mesmo com a senha certa, fica bloqueado por alguns minutos.
+    expect((await c.entrar('alvo', alvo.senhaProvisoria)).status).toBe(429);
+  });
+
+  it('não entrega arquivos fora da pasta do site', async () => {
+    const r = await fetch(base + '/..%2Fsegredo.txt');
+    expect(await r.text()).not.toContain('não deveria sair');
+    const qualquer = await fetch(base + '/fila/qualquer');
+    expect(await qualquer.text()).toContain('<title>Visitas</title>');
+    expect(qualquer.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe('Servidor: solicitações compartilhadas', () => {
+  let a: Cliente;
+  let b: Cliente;
+
+  beforeAll(async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const t1 = (await admin.req('POST', '/api/usuarios', { login: 'tec1', nome: 'Técnico Um', perfil: 'TECNICO' })).corpo as UsuarioCriado;
+    const t2 = (await admin.req('POST', '/api/usuarios', { login: 'tec2', nome: 'Técnico Dois', perfil: 'TECNICO' })).corpo as UsuarioCriado;
+    a = await contaPronta('tec1', t1.senhaProvisoria, 'Tecnico-um-1');
+    b = await contaPronta('tec2', t2.senhaProvisoria, 'Tecnico-dois-2');
+  });
+
+  it('cria, impede CPF duplicado, detecta edição simultânea e sincroniza', async () => {
+    const inicio = ((await b.req('GET', '/api/dados')).corpo as DadosIniciais).seq;
+
+    const criada = await a.req('POST', '/api/visitas', { dados: dadosNova() });
+    expect(criada.status).toBe(201);
+    const v = criada.corpo as Visita;
+    expect(v.versao).toBe(1);
+    expect(v.atualizadoPor).toBe('Técnico Um');
+    expect((await b.req('POST', '/api/visitas', { dados: dadosNova() })).corpo.codigo).toBe('CPF_DUPLICADO');
+
+    // B vê a nova solicitação ao sincronizar.
+    const s1 = (await b.req('GET', `/api/sincronizar?desde=${inicio}`)).corpo as Sincronizacao;
+    expect(s1.visitas.map((x) => x.id)).toContain(v.id);
+
+    // A coloca em rota; B, com a versão antiga, tenta editar e recebe conflito.
+    const emRota = await a.req('PUT', '/api/visitas', { itens: [{ visita: { ...v, status: 'EM_ROTA' }, versao: 1 }] });
+    expect(emRota.status).toBe(200);
+    const conflito = await b.req('PUT', '/api/visitas', { itens: [{ visita: { ...v, referencia: 'x' }, versao: 1 }] });
+    expect(conflito.status).toBe(409);
+    expect(conflito.corpo.codigo).toBe('CONFLITO');
+    expect(conflito.corpo.atual.status).toBe('EM_ROTA');
+    expect(conflito.corpo.erro).toContain('Técnico Um');
+
+    // Dados inválidos são recusados.
+    expect((await a.req('PUT', '/api/visitas', { itens: [{ visita: { ...v, status: 'X' }, versao: 2 }] })).status).toBe(400);
+
+    // Exclusão aparece na sincronização de B.
+    const seqAntes = ((await b.req('GET', `/api/sincronizar?desde=0`)).corpo as Sincronizacao).seq;
+    expect((await a.req('DELETE', `/api/visitas/${v.id}?versao=2`)).status).toBe(204);
+    const s2 = (await b.req('GET', `/api/sincronizar?desde=${seqAntes}`)).corpo as Sincronizacao;
+    expect(s2.excluidas).toEqual([v.id]);
+  });
+
+  it('técnico inclui bairro em região; admin faz backup e restaura', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const reg = await admin.req('PUT', '/api/regioes', { lista: [{ id: 'r1', nome: 'Região 1', bairros: ['Centro'] }], versao: 0 });
+    expect(reg.status).toBe(200);
+    expect((await a.req('PUT', '/api/regioes', { lista: [], versao: 1 })).status).toBe(403);
+    const inc = await a.req('POST', '/api/regioes/bairro', { regiaoId: 'r1', bairro: 'Vila Nova' });
+    expect(inc.corpo.lista[0].bairros).toEqual(['Centro', 'Vila Nova']);
+    expect((await a.req('POST', '/api/regioes/bairro', { regiaoId: 'r1', bairro: 'vila nova' })).status).toBe(409);
+
+    await a.req('POST', '/api/visitas', { dados: dadosNova('52998224725') });
+    const r = await fetch(base + '/api/backup', { headers: { cookie: admin.cookie } });
+    expect(r.headers.get('content-disposition')).toMatch(/attachment; filename="backup-visitas-cadunico_/);
+    const arquivo = await r.json();
+    expect(arquivo.dados.visitas).toHaveLength(1);
+
+    await a.req('POST', '/api/visitas', { dados: dadosNova('15350946056') });
+    expect(((await a.req('GET', '/api/dados')).corpo as DadosIniciais).visitas).toHaveLength(2);
+    const imp = await admin.req('POST', '/api/backup', arquivo);
+    expect(imp.corpo).toEqual({ visitas: 1, regioes: 1 });
+    expect(((await a.req('GET', '/api/dados')).corpo as DadosIniciais).visitas).toHaveLength(1);
+
+    const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string }[];
+    expect(atividades.map((x) => x.acao)).toEqual(expect.arrayContaining(['Importou backup', 'Cadastrou solicitação', 'Entrou no sistema']));
+  });
+});

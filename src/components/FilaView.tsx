@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LABEL_NIVEL, NIVEIS, TENTATIVAS_PARA_COMUNICAR } from '../constants';
+import { LABEL_NIVEL, NIVEIS } from '../constants';
 import type { NivelPrioridade, Regiao, VisitaPriorizada } from '../types';
 import { hojeISO, isoParaBR } from '../utils/date';
 import { exportarPlanilha } from '../utils/exportarExcel';
@@ -8,6 +8,7 @@ import { descreverTentativa } from '../utils/visitas';
 import { BadgePrioridade } from './Badges';
 import { CelulaBeneficio, CelulaEndereco, CelulaMotivo, CelulaPessoa } from './Celulas';
 import { Icone } from './Icone';
+import { Select } from './Select';
 import type { NomeIcone } from './Icone';
 
 interface Filtros {
@@ -35,6 +36,8 @@ interface Props {
   onVerVisitados: () => void;
   /** Gera o PDF das visitas listadas (aba Em Rota). Chamado direto no clique. */
   onGerarPdf: (visitas: VisitaPriorizada[]) => void;
+  /** Formulário de Campo (Anexo II) pré-preenchido das famílias. Chamado direto no clique. */
+  onFormularios: (visitas: VisitaPriorizada[]) => void;
   regioes: Regiao[];
   onNova: () => void;
   onEditar: (v: VisitaPriorizada) => void;
@@ -44,6 +47,8 @@ interface Props {
   onSemSucesso: (v: VisitaPriorizada) => void;
   onVerHistorico: (v: VisitaPriorizada) => void;
   onSugerir: (v: VisitaPriorizada) => void;
+  /** A partir de quantas tentativas sem sucesso aparece "Comunicar o RUF" (Configurações). */
+  tentativasParaComunicar: number;
   avisar: (msg: string, tipo?: 'ok' | 'erro') => void;
 }
 
@@ -67,10 +72,10 @@ function descreverFiltros(f: Filtros, regioes: Regiao[]): string {
 }
 
 /** Quantidade de tentativas sem sucesso; destaca quando já é preciso comunicar o RUF. */
-function AvisoTentativas({ v, onClick }: { v: VisitaPriorizada; onClick: () => void }) {
+function AvisoTentativas({ v, limite, onClick }: { v: VisitaPriorizada; limite: number; onClick: () => void }) {
   const tentativas = v.tentativas ?? [];
   const ultima = tentativas[tentativas.length - 1];
-  const critico = tentativas.length >= TENTATIVAS_PARA_COMUNICAR;
+  const critico = tentativas.length >= limite;
   return (
     <button
       type="button"
@@ -122,6 +127,7 @@ export function FilaView({
   onVerEmRota,
   onVerVisitados,
   onGerarPdf,
+  onFormularios,
   regioes,
   onNova,
   onEditar,
@@ -131,6 +137,7 @@ export function FilaView({
   onSemSucesso,
   onVerHistorico,
   onSugerir,
+  tentativasParaComunicar,
   avisar,
 }: Props) {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
@@ -210,26 +217,23 @@ export function FilaView({
           </label>
           <label className="campo">
             <span>Prioridade</span>
-            <select value={filtros.nivel} onChange={(e) => atualizar('nivel', e.target.value as NivelPrioridade | '')}>
-              <option value="">Todas</option>
-              {NIVEIS.map((n) => (
-                <option key={n.value} value={n.value}>
-                  {n.label}
-                </option>
-              ))}
-            </select>
+            <Select
+              value={filtros.nivel}
+              onChange={(v) => atualizar('nivel', v as NivelPrioridade | '')}
+              opcoes={[{ value: '', label: 'Todas' }, ...NIVEIS]}
+            />
           </label>
           <label className="campo">
             <span>Região</span>
-            <select value={filtros.regiao} onChange={(e) => atualizar('regiao', e.target.value)}>
-              <option value="">Todas</option>
-              {regioes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.nome}
-                </option>
-              ))}
-              <option value={SEM_REGIAO}>Sem região</option>
-            </select>
+            <Select
+              value={filtros.regiao}
+              onChange={(v) => atualizar('regiao', v)}
+              opcoes={[
+                { value: '', label: 'Todas' },
+                ...regioes.map((r) => ({ value: r.id, label: r.nome })),
+                { value: SEM_REGIAO, label: 'Sem região' },
+              ]}
+            />
           </label>
           {temFiltro && (
             <button type="button" className="btn-link limpar" onClick={() => setFiltros(FILTROS_VAZIOS)}>
@@ -250,14 +254,25 @@ export function FilaView({
             {exportando ? 'Gerando...' : emRota ? 'Exportar Em Rota (.xlsx)' : 'Exportar Lista Geral (.xlsx)'}
           </button>
           {emRota ? (
-            <button
-              type="button"
-              className="btn btn-primario"
-              disabled={filtrada.length === 0}
-              onClick={() => onGerarPdf(filtrada)}
-            >
-              <Icone nome="imprimir" /> Gerar PDF para impressão
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={filtrada.length === 0}
+                onClick={() => onFormularios(filtrada)}
+                title="Formulário de Campo (Anexo II) pré-preenchido de cada família listada"
+              >
+                <Icone nome="lista" /> Formulários de Campo (PDF)
+              </button>
+              <button
+                type="button"
+                className="btn btn-primario"
+                disabled={filtrada.length === 0}
+                onClick={() => onGerarPdf(filtrada)}
+              >
+                <Icone nome="imprimir" /> Gerar PDF para impressão
+              </button>
+            </>
           ) : (
             <button type="button" className="btn btn-primario" onClick={onNova}>
               <Icone nome="mais" /> Nova Solicitação
@@ -284,8 +299,8 @@ export function FilaView({
           )}
         </div>
       ) : (
-        <div className="tabela-container">
-          <table className="tabela">
+        <div className="tabela-container cartoes">
+          <table className="tabela tabela-cartoes">
             <thead>
               <tr>
                 <th>Prioridade</th>
@@ -298,7 +313,7 @@ export function FilaView({
             </thead>
             <tbody>
               {filtrada.map((v) => (
-                <tr key={v.id}>
+                <tr key={v.id} className={`linha-${v.nivel.toLowerCase()}`}>
                   <td className="col-prioridade">
                     <BadgePrioridade nivel={v.nivel} score={v.score} detalhe={v.detalhe} />
                     <div className="celula-linha">
@@ -306,16 +321,22 @@ export function FilaView({
                       <div>{isoParaBR(v.dataSolicitacao)}</div>
                       <div className="texto-suave">
                         {v.diasEspera === 0 ? 'hoje' : `há ${v.diasEspera} dia${v.diasEspera > 1 ? 's' : ''}`}
+                        {v.diasEspera > 0 && (
+                          <span className="pontos-espera" title="Cada dia de espera soma 1 ponto de prioridade">
+                            +{v.diasEspera} pts
+                          </span>
+                        )}
                       </div>
                     </div>
                   </td>
-                  <CelulaPessoa v={v} />
+                  <CelulaPessoa v={v}>
+                    {(v.tentativas?.length ?? 0) > 0 && <AvisoTentativas v={v} limite={tentativasParaComunicar} onClick={() => onVerHistorico(v)} />}
+                  </CelulaPessoa>
                   <CelulaEndereco v={v} />
                   <CelulaMotivo v={v} />
                   <CelulaBeneficio v={v} />
                   <td className="col-acoes">
                     <div className="acoes-linha">
-                      {(v.tentativas?.length ?? 0) > 0 && <AvisoTentativas v={v} onClick={() => onVerHistorico(v)} />}
                       <button type="button" className="btn btn-pequeno btn-sucesso" onClick={() => onRegularizar(v)}>
                         <Icone nome="check" tamanho={15} /> Regularizar
                       </button>
@@ -337,6 +358,15 @@ export function FilaView({
                         </button>
                       )}
                       <div className="acoes-secundarias">
+                        <button
+                          type="button"
+                          className="btn btn-pequeno btn-icone-pequeno"
+                          onClick={() => onFormularios([v])}
+                          title="Imprimir o Formulário de Campo (Anexo II) desta família"
+                          aria-label={`Imprimir o Formulário de Campo de ${v.nome}`}
+                        >
+                          <Icone nome="imprimir" tamanho={15} />
+                        </button>
                         <button type="button" className="btn btn-pequeno" onClick={() => onEditar(v)}>
                           Editar
                         </button>
