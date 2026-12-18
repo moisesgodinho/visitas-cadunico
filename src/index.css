@@ -2933,3 +2933,99 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Bairros da base do CECAD (aba Regiões) ---------- */
+
+.bairros-cecad {
+  margin-top: 24px;
+  background: var(--painel);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 20px 24px;
+}
+
+.bairros-cecad h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.bairros-cecad > p {
+  margin: 0 0 8px;
+  max-width: 900px;
+}
+
+.bairros-cecad-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+  margin: 14px 0;
+}
+
+.bairros-cecad-filtros .campo {
+  min-width: 280px;
+}
+
+.bairros-cecad-todos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  cursor: pointer;
+}
+
+.bairros-cecad-acao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--azul);
+  background: var(--azul-claro);
+  border-radius: var(--raio);
+}
+
+.bairros-cecad-acao .select {
+  min-width: 260px;
+}
+
+.tabela-bairros {
+  background: var(--branco);
+}
+
+.tabela-bairros td {
+  padding: 8px 14px;
+  vertical-align: middle;
+}
+
+.tabela-bairros .col-marcar {
+  width: 44px;
+  text-align: center;
+}
+
+.tabela-bairros input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.tabela-bairros .col-numero {
+  width: 110px;
+  text-align: right;
+}
+
+.tabela-bairros .col-regiao {
+  width: 300px;
+}
+
+.tabela-bairros tbody tr.marcado {
+  background: var(--azul-claro);
+}
+
+.tabela-bairros .regiao-atual {
+  color: var(--sucesso-escuro);
+  font-weight: 600;
+}

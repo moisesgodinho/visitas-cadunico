@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { Regiao, Visita } from '../types';
 import { gerarId } from '../utils/id';
 import { encontrarRegiao, mesmoBairro, normalizarBairro } from '../utils/regioes';
+import { BairrosCecad } from './BairrosCecad';
 import { Select } from './Select';
 
 interface Props {
@@ -10,8 +11,8 @@ interface Props {
   visitas: Visita[];
   /** Grava a lista inteira (administrador). Sem ela, a tela fica só para consulta. */
   onAlterar?: (regioes: Regiao[]) => Promise<boolean>;
-  /** Vincula um bairro sem região (qualquer perfil). */
-  onIncluirBairro: (regiaoId: string, bairro: string) => Promise<boolean>;
+  /** Vincula um ou vários bairros sem região (qualquer perfil). */
+  onIncluirBairro: (regiaoId: string, bairro: string | string[]) => Promise<boolean>;
   avisar: (msg: string, tipo?: 'ok' | 'erro') => void;
 }
 
@@ -198,6 +199,13 @@ export function RegioesView({ regioes, visitas, onAlterar, onIncluirBairro, avis
           ))}
         </div>
       )}
+
+      <BairrosCecad
+        regioes={regioes}
+        podeCriarRegioes={podeEditar}
+        onIncluirBairro={(regiaoId, bairros) => onIncluirBairro(regiaoId, bairros)}
+        avisar={avisar}
+      />
     </section>
   );
 }

@@ -112,6 +112,21 @@ export interface ConsultaCecad {
   familia: FamiliaCecad | null;
 }
 
+/** Bairro (localidade) das famílias da base do CECAD, com quantas famílias moram nele. */
+export interface BairroCecad {
+  /** Grafia mais usada nas planilhas (em geral em maiúsculas, sem acento). */
+  nome: string;
+  familias: number;
+}
+
+export interface BairrosCecad {
+  /** null: nenhuma base carregada. */
+  situacao: SituacaoCecad | null;
+  bairros: BairroCecad[];
+  /** Famílias com o bairro em branco nas planilhas. */
+  semBairro: number;
+}
+
 /** Corpo das respostas de erro. */
 export interface ErroResposta {
   erro: string;

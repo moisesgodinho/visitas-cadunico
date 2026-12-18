@@ -27,8 +27,12 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   Rural. Se o CPF for trocado, o que veio da base e não foi alterado é desfeito. As planilhas são lidas no navegador:
   para o servidor vão só nome, CPF e código familiar das pessoas com CPF e, das famílias delas, os dados usados no
   preenchimento. Carregar de novo substitui a base inteira (faça a cada nova extração). A base não entra no backup
-  `.json`, mas fica nas cópias diárias do banco.
-- Configuração de regiões (agrupamento de bairros) com atalho para vincular bairros ainda sem região.
+  `.json`, mas fica nas cópias diárias do banco. Na aba **Regiões** aparecem os bairros das famílias da base, com o
+  número de famílias de cada um (grafias que só diferem em acento ou maiúsculas contam como um bairro), para vincular
+  cada bairro, ou vários marcados de uma vez, a uma região. Como o CECAD grava os nomes em maiúsculas e sem acento,
+  o bairro entra na região como "Sao Jose"; se quiser o acento, remova e adicione de novo com a grafia certa.
+- Configuração de regiões (agrupamento de bairros) com atalho para vincular bairros ainda sem região (os das
+  solicitações e os da base do CECAD).
 - **Sugerir na Região**: lista as pendências da mesma região (mesmo bairro primeiro) para montar o roteiro.
 - Exportação `.xlsx` pronta para impressão (A4 paisagem, cabeçalho repetido, numeração de páginas):
   - **Lista Geral**, respeitando os filtros da tela;

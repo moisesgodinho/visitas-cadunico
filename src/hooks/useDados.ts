@@ -303,12 +303,17 @@ export function useDados(eu: Eu, avisar: Avisar) {
     [executar],
   );
 
-  /** Inclui um bairro numa região (qualquer perfil, a partir do cadastro da solicitação). */
+  /** Inclui um ou vários bairros numa região (qualquer perfil: cadastro da solicitação ou bairros do CECAD). */
   const incluirBairro = useCallback(
-    async (regiaoId: string, bairro: string) => {
+    async (regiaoId: string, bairro: string | string[]) => {
       const r = await executar(
-        () => api<RegioesServidor>('POST', '/api/regioes/bairro', { regiaoId, bairro }),
-        'Não foi possível incluir o bairro.',
+        () =>
+          api<RegioesServidor>(
+            'POST',
+            '/api/regioes/bairro',
+            Array.isArray(bairro) ? { regiaoId, bairros: bairro } : { regiaoId, bairro },
+          ),
+        Array.isArray(bairro) ? 'Não foi possível incluir os bairros.' : 'Não foi possível incluir o bairro.',
       );
       if (r.ok) aplicarRegioes(r.valor);
       else {

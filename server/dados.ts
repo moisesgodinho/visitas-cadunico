@@ -207,24 +207,55 @@ export function salvarRegioes(db: Banco, autor: LinhaUsuario, corpo: { lista?: u
   });
 }
 
-/** Inclui um bairro numa região (permitido a técnicos, a partir do cadastro da solicitação). */
-export function incluirBairro(db: Banco, autor: LinhaUsuario, corpo: { regiaoId?: unknown; bairro?: unknown }): RegioesServidor {
-  if (typeof corpo.regiaoId !== 'string' || typeof corpo.bairro !== 'string') throw new ErroHttp(400, 'Dados inválidos.');
-  const bairro = corpo.bairro.trim().replace(/\s+/g, ' ');
-  if (!bairro || bairro.length > 120) throw new ErroHttp(400, 'Bairro inválido.');
+const MAX_BAIRROS_DE_UMA_VEZ = 500;
+
+/**
+ * Inclui um bairro (`bairro`) ou vários (`bairros`, ex.: os da base do CECAD) numa região. Com vários, os que já
+ * pertencem a alguma região são ignorados; só dá erro se nenhum puder ser incluído.
+ */
+export function incluirBairro(
+  db: Banco,
+  autor: LinhaUsuario,
+  corpo: { regiaoId?: unknown; bairro?: unknown; bairros?: unknown },
+): RegioesServidor {
+  const varios = Array.isArray(corpo.bairros);
+  const entrada = varios ? (corpo.bairros as unknown[]) : [corpo.bairro];
+  if (typeof corpo.regiaoId !== 'string' || entrada.length === 0 || entrada.length > MAX_BAIRROS_DE_UMA_VEZ) {
+    throw new ErroHttp(400, 'Dados inválidos.');
+  }
+  const nomes = entrada.map((b) => (typeof b === 'string' ? b.trim().replace(/\s+/g, ' ') : ''));
+  if (nomes.some((b) => !b || b.length > 120)) throw new ErroHttp(400, 'Bairro inválido.');
   return transacao(db, () => {
     const atual = lerRegioes(db);
     const regiao = atual.lista.find((r) => r.id === corpo.regiaoId);
     if (!regiao) throw new ErroHttp(404, 'Região não encontrada.');
-    const ja = atual.lista.find((r) => r.bairros.some((b) => mesmoBairro(b, bairro)));
-    if (ja) throw new ErroHttp(409, `O bairro já pertence à ${ja.nome}.`, 'BAIRRO_EM_REGIAO', { atual });
+    const novos: string[] = [];
+    for (const bairro of nomes) {
+      const ja = atual.lista.find((r) => r.bairros.some((b) => mesmoBairro(b, bairro)));
+      if (ja && !varios) throw new ErroHttp(409, `O bairro já pertence à ${ja.nome}.`, 'BAIRRO_EM_REGIAO', { atual });
+      if (!ja && !novos.some((b) => mesmoBairro(b, bairro))) novos.push(bairro);
+    }
+    if (novos.length === 0) {
+      throw new ErroHttp(409, 'Esses bairros já pertencem a regiões.', 'BAIRRO_EM_REGIAO', { atual });
+    }
     const lista = atual.lista.map((r) =>
-      r.id === regiao.id ? { ...r, bairros: [...r.bairros, bairro].sort((a, b) => a.localeCompare(b, 'pt-BR')) } : r,
+      r.id === regiao.id ? { ...r, bairros: [...r.bairros, ...novos].sort((a, b) => a.localeCompare(b, 'pt-BR')) } : r,
     );
     gravarDocumento(db, 'regioes', lista, atual.versao + 1);
-    registrarAtividade(db, autor, 'Incluiu bairro em região', `${bairro} → ${regiao.nome}`);
+    registrarAtividade(
+      db,
+      autor,
+      novos.length === 1 ? 'Incluiu bairro em região' : 'Incluiu bairros em região',
+      `${novos.length === 1 ? novos[0] : `${novos.length} bairros (${resumirLista([...novos].sort((a, b) => a.localeCompare(b, 'pt-BR')))})`} → ${regiao.nome}`,
+    );
     return lerRegioes(db);
   });
+}
+
+/** "A, B, C e mais 7" para o registro de atividades. */
+function resumirLista(nomes: string[], limite = 5): string {
+  const mostrados = nomes.slice(0, limite).join(', ');
+  return nomes.length > limite ? `${mostrados} e mais ${nomes.length - limite}` : mostrados;
 }
 
 export function salvarConfig(db: Banco, autor: LinhaUsuario, corpo: Record<string, unknown>): ConfigGeral {

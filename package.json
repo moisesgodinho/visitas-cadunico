@@ -1,7 +1,7 @@
 {
   "name": "visitas-cadunico",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "description": "Gerenciamento e roteirização de visitas domiciliares do CadÚnico (uso em intranet).",
   "scripts": {

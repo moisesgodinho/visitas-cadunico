@@ -269,4 +269,56 @@ describe('Servidor: solicitações compartilhadas', () => {
     );
     expect(atividades.map((x) => x.acao)).toContain('Removeu a base do CECAD');
   });
+
+  it('bairros da base do CECAD (sem dados pessoais) e inclusão de vários bairros numa região', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const familia = (codigo: string, bairro: string) => ({
+      codigoFamiliar: codigo,
+      rua: 'RUA A',
+      numero: '1',
+      complemento: '',
+      bairro,
+      referencia: '',
+      cep: '',
+      telefones: [],
+      ultimaAtualizacao: '',
+      bolsaFamilia: false,
+      rural: false,
+      temPcd: false,
+      nascimentoMaisVelho: '',
+    });
+    const base = {
+      referencia: '',
+      familias: [familia('00000000001', 'SAO JOSE'), familia('00000000002', 'São José'), familia('00000000003', '')],
+      pessoas: [
+        { cpf: '11144477735', nome: 'PESSOA UM', codigoFamiliar: '00000000001' },
+        { cpf: '52998224725', nome: 'PESSOA DOIS', codigoFamiliar: '00000000002' },
+        { cpf: '15350946056', nome: 'PESSOA TRES', codigoFamiliar: '00000000003' },
+      ],
+    };
+    expect((await a.req('GET', '/api/cecad/bairros')).corpo).toEqual({ situacao: null, bairros: [], semBairro: 0 });
+    expect((await admin.req('PUT', '/api/cecad', base)).status).toBe(200);
+    const r = (await a.req('GET', '/api/cecad/bairros')).corpo;
+    expect(r.bairros).toEqual([{ nome: 'São José', familias: 2 }]);
+    expect(r.semBairro).toBe(1);
+    expect(JSON.stringify(r)).not.toContain('PESSOA');
+
+    // Vários de uma vez (técnico pode): os que já estão em região e as repetições são ignorados.
+    const antes = ((await a.req('GET', '/api/dados')).corpo as DadosIniciais).regioes.lista[0];
+    const varios = await a.req('POST', '/api/regioes/bairro', {
+      regiaoId: antes.id,
+      bairros: ['Sao Jose', antes.bairros[0].toUpperCase(), 'Bela Vista', 'SAO JOSE'],
+    });
+    expect(varios.status).toBe(200);
+    expect(varios.corpo.lista[0].bairros).toEqual([...antes.bairros, 'Bela Vista', 'Sao Jose'].sort((x, y) => x.localeCompare(y, 'pt-BR')));
+    const repetidos = await a.req('POST', '/api/regioes/bairro', { regiaoId: antes.id, bairros: ['bela vista'] });
+    expect(repetidos.status).toBe(409);
+    expect((await a.req('POST', '/api/regioes/bairro', { regiaoId: antes.id, bairros: [] })).status).toBe(400);
+    const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string; detalhe: string }[];
+    expect(atividades.find((x) => x.acao === 'Incluiu bairros em região')?.detalhe).toBe(
+      `2 bairros (Bela Vista, Sao Jose) → ${antes.nome}`,
+    );
+    await admin.req('DELETE', '/api/cecad');
+  });
 });

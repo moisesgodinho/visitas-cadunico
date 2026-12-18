@@ -1,7 +1,8 @@
-import type { ConsultaCecad, SituacaoCecad } from '../src/api/tipos';
+import type { BairrosCecad, ConsultaCecad, SituacaoCecad } from '../src/api/tipos';
 import type { FamiliaCecad } from '../src/utils/cecad';
 import { ErroBaseCecad, validarBaseCecad } from '../src/utils/cecad';
 import { isoParaBR } from '../src/utils/date';
+import { normalizarBairro } from '../src/utils/regioes';
 import type { Banco } from './banco';
 import { transacao } from './banco';
 import { ErroHttp } from './http';
@@ -66,6 +67,44 @@ export function removerCecad(db: Banco, autor: LinhaUsuario) {
     db.exec('DELETE FROM cecad_pessoas; DELETE FROM cecad_familias; DELETE FROM cecad_situacao;');
     if (havia) registrarAtividade(db, autor, 'Removeu a base do CECAD');
   });
+}
+
+/**
+ * Bairros das famílias da base, para o agrupamento em regiões. Grafias que só diferem em acento, maiúsculas ou espaços
+ * ("SAO JOSE" e "São José") contam como um bairro só, com o nome mais usado.
+ */
+export function listarBairrosCecad(db: Banco): BairrosCecad {
+  const situacao = lerSituacaoCecad(db);
+  if (!situacao) return { situacao, bairros: [], semBairro: 0 };
+  const linhas = db
+    .prepare("SELECT json_extract(dados, '$.bairro') AS bairro, COUNT(*) AS total FROM cecad_familias GROUP BY 1")
+    .all() as { bairro: string | null; total: number }[];
+  const grupos = new Map<string, { grafias: Map<string, number>; familias: number }>();
+  let semBairro = 0;
+  for (const l of linhas) {
+    const nome = (l.bairro ?? '').trim().replace(/\s+/g, ' ');
+    const chave = normalizarBairro(nome);
+    if (!chave) {
+      semBairro += l.total;
+      continue;
+    }
+    const g = grupos.get(chave) ?? { grafias: new Map<string, number>(), familias: 0 };
+    g.grafias.set(nome, (g.grafias.get(nome) ?? 0) + l.total);
+    g.familias += l.total;
+    grupos.set(chave, g);
+  }
+  const bairros = [...grupos.values()].map((g) => ({
+    // A grafia mais usada; no empate, a mais completa (com minúsculas e acentos).
+    nome: [...g.grafias].sort((a, b) => b[1] - a[1] || riqueza(b[0]) - riqueza(a[0]) || a[0].localeCompare(b[0], 'pt-BR'))[0][0],
+    familias: g.familias,
+  }));
+  bairros.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return { situacao, bairros, semBairro };
+}
+
+/** Quanto a grafia informa além de letras maiúsculas sem acento. */
+function riqueza(nome: string): number {
+  return (nome !== nome.toUpperCase() ? 2 : 0) + (nome !== nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '') ? 1 : 0);
 }
 
 export function consultarCecad(db: Banco, cpf: string): ConsultaCecad {

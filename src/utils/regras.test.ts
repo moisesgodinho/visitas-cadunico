@@ -3,7 +3,7 @@ import { criarRegioesExemplo, criarVisitasExemplo } from '../data/mocks';
 import type { Visita } from '../types';
 import { completarCPF, formatarCPF, validarCPF } from './cpf';
 import { brParaISO, diasDesde, isoParaBR, mascaraData } from './date';
-import { encontrarRegiao } from './regioes';
+import { encontrarRegiao, nomeDeBairro } from './regioes';
 import { ordenarRoteiro } from './roteiro';
 import { detalharScore, nivelPorScore, priorizar, priorizarFila } from './score';
 
@@ -128,6 +128,15 @@ describe('Regiões e roteiro', () => {
     expect(encontrarRegiao('sao jose', regioes)?.id).toBe('reg-1');
     expect(encontrarRegiao('  SÍTIO  boa vista ', regioes)?.id).toBe('reg-3');
     expect(encontrarRegiao('Bairro Inexistente', regioes)).toBeNull();
+  });
+
+  it('nome de bairro do CECAD (maiúsculas) em forma de título', () => {
+    expect(nomeDeBairro('PARQUE DAS FLORES')).toBe('Parque das Flores');
+    expect(nomeDeBairro('  VILA  SAO JOSE II ')).toBe('Vila Sao Jose II');
+    expect(nomeDeBairro('CONJUNTO HABITACIONAL SETOR A')).toBe('Conjunto Habitacional Setor A');
+    expect(nomeDeBairro('SANTA LUZIA-D OESTE')).toBe('Santa Luzia-D Oeste');
+    expect(nomeDeBairro('A VILA')).toBe('A Vila');
+    expect(nomeDeBairro('Jardim América')).toBe('Jardim América');
   });
 
   it('ordena o roteiro: bairro de origem, depois bairro, rua e número', () => {
