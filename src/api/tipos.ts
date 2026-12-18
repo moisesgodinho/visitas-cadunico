@@ -29,6 +29,7 @@ export interface ConfigGeral {
   enderecoPosto: string;
   /** Município/UF do item 1.7 do Formulário de Campo. */
   municipio: string;
+  pontosPorTentativa: number;
   versao: number;
 }
 

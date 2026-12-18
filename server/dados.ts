@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ConfigGeral, DadosIniciais, ItemAlteracao, RegioesServidor, Sincronizacao } from '../src/api/tipos';
 import type { Regiao, Visita } from '../src/types';
 import { ErroBackup, lerBackup, montarBackup } from '../src/utils/backup';
-import { completarConfig } from '../src/utils/config';
+import { completarConfig, pontosPorTentativaValido } from '../src/utils/config';
 import { ENTREVISTADOR_VAZIO } from '../src/utils/formularioCampo';
 import { mesmoBairro } from '../src/utils/regioes';
 import { campoInvalidoVisita, ehObjeto, regiaoInvalida } from '../src/utils/validacaoVisita';
@@ -253,6 +253,7 @@ export function lerConfig(db: Banco): ConfigGeral {
     orgao: c.orgao,
     enderecoPosto: c.enderecoPosto,
     municipio: c.municipio,
+    pontosPorTentativa: c.pontosPorTentativa,
     versao: d.versao,
   };
 }
@@ -342,12 +343,15 @@ export function salvarConfig(db: Banco, autor: LinhaUsuario, corpo: Record<strin
   const orgao = typeof corpo.orgao === 'string' ? corpo.orgao.trim().slice(0, 120) : '';
   const enderecoPosto = typeof corpo.enderecoPosto === 'string' ? corpo.enderecoPosto.trim().slice(0, 300) : '';
   const municipio = typeof corpo.municipio === 'string' ? corpo.municipio.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
+  const p = corpo.pontosPorTentativa;
+  if (p !== undefined && !pontosPorTentativaValido(p)) throw new ErroHttp(400, 'Pontos por tentativa inválidos.');
   return transacao(db, () => {
     const atual = lerConfig(db);
     if (corpo.versao !== atual.versao) {
       throw new ErroHttp(409, 'As configurações foram alteradas por outra pessoa. Confira e salve de novo.', 'CONFLITO', { atual });
     }
-    gravarDocumento(db, 'config', { tentativasParaComunicar: t, orgao, enderecoPosto, municipio }, atual.versao + 1);
+    const pontosPorTentativa = p ?? atual.pontosPorTentativa;
+    gravarDocumento(db, 'config', { tentativasParaComunicar: t, orgao, enderecoPosto, municipio, pontosPorTentativa }, atual.versao + 1);
     registrarAtividade(db, autor, 'Alterou as configurações');
     return lerConfig(db);
   });
@@ -426,6 +430,7 @@ export function importarBackup(db: Banco, autor: LinhaUsuario | null, conteudo: 
         orgao: c.orgao,
         enderecoPosto: c.enderecoPosto,
         municipio: c.municipio,
+        pontosPorTentativa: c.pontosPorTentativa,
       },
       lerConfig(db).versao + 1,
     );

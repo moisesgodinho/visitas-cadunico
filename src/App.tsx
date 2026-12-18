@@ -85,14 +85,14 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   // Recalcula prioridades sempre que os dados mudam (o tempo de espera depende do dia atual).
   // Cada situação tem a sua aba: Pendentes na fila, Em Rota e Visitados (dos mais recentes aos mais antigos).
   const { fila, pendentes, emRota, visitados } = useMemo(() => {
-    const todas = priorizarFila(visitas, regioes);
+    const todas = priorizarFila(visitas, regioes, undefined, config.pontosPorTentativa);
     return {
       fila: todas.filter((v) => v.status !== 'VISITADO'),
       pendentes: todas.filter((v) => v.status === 'PENDENTE'),
       emRota: todas.filter((v) => v.status === 'EM_ROTA'),
       visitados: todas.filter((v) => v.status === 'VISITADO').sort(compararVisitados),
     };
-  }, [visitas, regioes]);
+  }, [visitas, regioes, config.pontosPorTentativa]);
   const contagens = useMemo(
     () => ({
       pendentes: pendentes.length,
@@ -561,6 +561,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
           inicial={form.editando}
           visitas={visitas}
           regioes={regioes}
+          pontosPorTentativa={config.pontosPorTentativa}
           onSalvar={salvar}
           onFechar={fecharForm}
           onIncluirBairro={incluirBairro}

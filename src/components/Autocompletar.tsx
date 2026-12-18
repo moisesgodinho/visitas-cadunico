@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { normalizarBairro } from '../utils/regioes';
+import { digitado } from '../utils/texto';
 import { Icone } from './Icone';
 
 export interface Sugestao {
@@ -15,6 +16,8 @@ interface Props {
   onChange: (value: string) => void;
   sugestoes: Sugestao[];
   placeholder?: string;
+  /** Digitação em maiúsculas e sem acentos (padrão do Cadastro Único). */
+  maiusculo?: boolean;
 }
 
 /** Sugestões que contêm o texto digitado (sem diferenciar acentos), com as que começam por ele primeiro. */
@@ -35,7 +38,7 @@ function filtrar(sugestoes: Sugestao[], texto: string): Sugestao[] {
  * Campo de texto com lista de sugestões no padrão visual gov.br (mesmo visual do Select).
  * Aceita qualquer texto: as sugestões só ajudam a escolher uma grafia já cadastrada.
  */
-export function Autocompletar({ id, value, onChange, sugestoes, placeholder }: Props) {
+export function Autocompletar({ id, value, onChange, sugestoes, placeholder, maiusculo = false }: Props) {
   const uid = useId();
   const idLista = `${uid}-lista`;
   const raiz = useRef<HTMLDivElement>(null);
@@ -124,7 +127,7 @@ export function Autocompletar({ id, value, onChange, sugestoes, placeholder }: P
         aria-controls={idLista}
         aria-activedescendant={visivel && ativo >= 0 ? `${uid}-${ativo}` : undefined}
         onChange={(e) => {
-          onChange(e.target.value);
+          onChange(maiusculo ? digitado(e) : e.target.value);
           abrir();
         }}
         onClick={() => !aberto && abrir()}

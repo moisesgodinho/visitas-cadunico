@@ -24,6 +24,7 @@ import { LinkNorma } from './LinkNorma';
 import { formatarCPF } from '../utils/cpf';
 import { descreverTelefones } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
+import { digitado } from '../utils/texto';
 import { Icone } from './Icone';
 import { Modal } from './Modal';
 
@@ -173,6 +174,12 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
               <dt>Motivo da visita</dt>
               <dd>{LABEL_MOTIVO[visita.motivo]}</dd>
             </div>
+            {visita.observacoes && (
+              <div>
+                <dt>Observações da solicitação</dt>
+                <dd>{visita.observacoes}</dd>
+              </div>
+            )}
           </dl>
           {anteriores > 0 && (
             <p className={`aviso-tentativas${numeroTentativa >= config.tentativasParaComunicar ? ' critico' : ''}`}>
@@ -237,7 +244,7 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
               <span>Qual(is)? *</span>
               <input
                 value={outroMotivo}
-                onChange={(e) => setOutroMotivo(e.target.value.slice(0, LIMITE_OUTRO_MOTIVO))}
+                onChange={(e) => setOutroMotivo(digitado(e).slice(0, LIMITE_OUTRO_MOTIVO))}
                 maxLength={LIMITE_OUTRO_MOTIVO}
                 autoFocus
               />
@@ -283,7 +290,7 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
           </p>
           <textarea
             value={observacoes}
-            onChange={(e) => setObservacoes(e.target.value.slice(0, LIMITE_TEXTO_CAMPO))}
+            onChange={(e) => setObservacoes(digitado(e).slice(0, LIMITE_TEXTO_CAMPO))}
             maxLength={LIMITE_TEXTO_CAMPO}
             rows={3}
             aria-label="Observações"

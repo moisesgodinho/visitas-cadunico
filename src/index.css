@@ -2086,6 +2086,10 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
   max-width: 320px;
 }
 
+.campo-desconto {
+  margin-top: 14px;
+}
+
 .campo-com-sufixo {
   display: flex;
   align-items: center;
@@ -3090,4 +3094,12 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
 .selo-cecad.fora {
   background: var(--media-fundo);
   color: var(--media);
+}
+
+.obs-solicitacao {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--texto-suave);
+  overflow-wrap: anywhere;
 }

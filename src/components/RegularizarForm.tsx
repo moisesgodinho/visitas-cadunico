@@ -10,6 +10,7 @@ import { CamposFormularioCampo } from './CamposFormularioCampo';
 import { LinkNorma } from './LinkNorma';
 import { descreverTelefones } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
+import { digitado } from '../utils/texto';
 import { Modal } from './Modal';
 
 interface Props {
@@ -81,7 +82,7 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
         {dica && <p className="dica-campo">{dica}</p>}
         <textarea
           value={valor}
-          onChange={(e) => alterar(e.target.value.slice(0, LIMITE_TEXTO_CAMPO))}
+          onChange={(e) => alterar(digitado(e).slice(0, LIMITE_TEXTO_CAMPO))}
           maxLength={LIMITE_TEXTO_CAMPO}
           rows={5}
           aria-label={rotulo}
@@ -163,6 +164,12 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
               <dt>Motivo</dt>
               <dd>{LABEL_MOTIVO[visita.motivo]}</dd>
             </div>
+            {visita.observacoes && (
+              <div>
+                <dt>Observações da solicitação</dt>
+                <dd>{visita.observacoes}</dd>
+              </div>
+            )}
           </dl>
         </fieldset>
 

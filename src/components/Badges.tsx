@@ -3,7 +3,9 @@ import type { DetalheScore, NivelPrioridade, StatusBeneficio } from '../types';
 
 export function BadgePrioridade({ nivel, score, detalhe }: { nivel: NivelPrioridade; score: number; detalhe?: DetalheScore }) {
   const dica = detalhe
-    ? `Benefício: ${detalhe.beneficio} + Motivo: ${detalhe.motivo} + Condições: ${detalhe.condicoes} + Espera: ${detalhe.espera} + Desatualização: ${detalhe.desatualizacao} = ${detalhe.total} pts`
+    ? `Benefício: ${detalhe.beneficio} + Motivo: ${detalhe.motivo} + Condições: ${detalhe.condicoes} + Espera: ${detalhe.espera} + Desatualização: ${detalhe.desatualizacao}${
+        detalhe.tentativas > 0 ? ` − Tentativas sem sucesso: ${detalhe.tentativas}` : ''
+      } = ${detalhe.total} pts`
     : undefined;
   return (
     <span className={`badge-prioridade nivel-${nivel.toLowerCase()}`} title={dica}>

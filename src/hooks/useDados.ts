@@ -353,7 +353,8 @@ export function useDados(eu: Eu, avisar: Avisar) {
         (c.tentativasParaComunicar !== geral.tentativasParaComunicar ||
           c.orgao !== geral.orgao ||
           c.enderecoPosto !== geral.enderecoPosto ||
-          c.municipio !== geral.municipio)
+          c.municipio !== geral.municipio ||
+          c.pontosPorTentativa !== geral.pontosPorTentativa)
       ) {
         const r = await executar(
           () =>
@@ -362,6 +363,7 @@ export function useDados(eu: Eu, avisar: Avisar) {
               orgao: c.orgao,
               enderecoPosto: c.enderecoPosto,
               municipio: c.municipio,
+              pontosPorTentativa: c.pontosPorTentativa,
               versao: geral.versao,
             }),
           'Não foi possível salvar as configurações.',
@@ -387,6 +389,7 @@ export function useDados(eu: Eu, avisar: Avisar) {
       orgao: configGeral?.orgao ?? '',
       enderecoPosto: configGeral?.enderecoPosto ?? '',
       municipio: configGeral?.municipio ?? '',
+      pontosPorTentativa: configGeral?.pontosPorTentativa ?? CONFIG_PADRAO.pontosPorTentativa,
       entrevistador,
     }),
     [configGeral, entrevistador],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { criarVisitasExemplo } from '../data/mocks';
-import { LIMITE_TEXTO_CAMPO } from '../types';
+import { LIMITE_OBSERVACOES, LIMITE_TEXTO_CAMPO } from '../types';
 import type { FormularioCampo, Visita } from '../types';
 import { criarBusca } from './filtros';
 import { mesesComRegistros, nomeDoMes, resumirMes } from './resumoMensal';
@@ -163,6 +163,16 @@ describe('Telefones e prontuário', () => {
     expect(campoInvalidoVisita({ ...bruta, tipoCadastro: '' })).toBeNull();
     expect(campoInvalidoVisita(bruta)).toBeNull();
     expect(campoInvalidoVisita({ ...bruta, tipoCadastro: 'OUTRO' })).toBe('tipoCadastro');
+  });
+
+  it('observações: vazias em dados antigos; texto longo demais é recusado pelo servidor', () => {
+    const { observacoes: _o, ...antiga } = criarVisitasExemplo()[0];
+    const [semCampo, comTexto] = normalizarVisitas([antiga, { ...antiga, observacoes: 'Vai solicitar BPC' }]);
+    expect([semCampo.observacoes, comTexto.observacoes]).toEqual(['', 'Vai solicitar BPC']);
+    const bruta = antiga as unknown as Record<string, unknown>;
+    expect(campoInvalidoVisita({ ...bruta, observacoes: 'x'.repeat(LIMITE_OBSERVACOES) })).toBeNull();
+    expect(campoInvalidoVisita({ ...bruta, observacoes: 'x'.repeat(LIMITE_OBSERVACOES + 1) })).toBe('observacoes');
+    expect(campoInvalidoVisita({ ...bruta, observacoes: 12 })).toBe('observacoes');
   });
 
   it('código familiar e CEP: vazios em dados antigos; valores fora do formato são descartados', () => {

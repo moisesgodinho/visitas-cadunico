@@ -5,6 +5,7 @@ import type { Atividade, Eu, InfoServidor, Perfil, UsuarioAdmin, UsuarioCriado }
 import { LABEL_PERFIL } from '../api/tipos';
 import { ErroBackup, lerBackup, TAMANHO_MAXIMO_BACKUP } from '../utils/backup';
 import { dataHoraBR } from '../utils/date';
+import { digitado } from '../utils/texto';
 import { BaseCecad } from './BaseCecad';
 import { Confirmacao } from './Confirmacao';
 import { Icone } from './Icone';
@@ -594,7 +595,7 @@ function EditarNome({
       <form className="form-visita form-novo-usuario" onSubmit={salvar} noValidate>
         <label className="campo">
           <span>Nome completo *</span>
-          <input value={nome} autoFocus maxLength={120} onChange={(e) => setNome(e.target.value)} />
+          <input value={nome} autoFocus maxLength={120} onChange={(e) => setNome(digitado(e))} />
         </label>
         {erro && (
           <p className="msg-erro" role="alert">
@@ -677,8 +678,9 @@ function NovoUsuario({
             autoFocus
             maxLength={120}
             onChange={(e) => {
-              setNome(e.target.value);
-              if (!loginEditado) setLogin(sugerirLogin(e.target.value));
+              const novo = digitado(e);
+              setNome(novo);
+              if (!loginEditado) setLogin(sugerirLogin(novo));
             }}
           />
         </label>

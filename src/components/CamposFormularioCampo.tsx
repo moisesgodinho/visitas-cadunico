@@ -6,6 +6,7 @@ import { formatarCPF } from '../utils/cpf';
 import type { ErrosFormulario } from '../utils/formularioCampo';
 import { alternarEncaminhamento } from '../utils/formularioCampo';
 import { formatarTelefone } from '../utils/telefone';
+import { digitado } from '../utils/texto';
 
 interface Props {
   valor: FormularioCampo;
@@ -32,7 +33,7 @@ function CampoQual({
   return (
     <label className={`campo campo-outro${erro ? ' campo-erro' : ''}`}>
       <span>{rotulo} *</span>
-      <input value={valor} onChange={(e) => onChange(e.target.value.slice(0, LIMITE_OUTRO_MOTIVO))} maxLength={LIMITE_OUTRO_MOTIVO} />
+      <input value={valor} onChange={(e) => onChange(digitado(e).slice(0, LIMITE_OUTRO_MOTIVO))} maxLength={LIMITE_OUTRO_MOTIVO} />
       <div className="rodape-campo">
         {erro ? <span className="msg-erro">{erro}</span> : <span />}
         <span className="contador-caracteres">
@@ -59,7 +60,7 @@ export function CamposEntrevistador({
     <div className="grade grade-4">
       <label className={campo('nome', ' span-2')}>
         <span>Nome *</span>
-        <input value={r.nome} onChange={(e) => alterarEntrevistador({ nome: e.target.value })} autoComplete="off" />
+        <input value={r.nome} onChange={(e) => alterarEntrevistador({ nome: digitado(e) })} autoComplete="off" />
         {erro('nome')}
       </label>
       <label className={campo('cpf')}>
@@ -89,7 +90,7 @@ export function CamposEntrevistador({
         <span>Unidade referenciada *</span>
         <input
           value={r.unidade}
-          onChange={(e) => alterarEntrevistador({ unidade: e.target.value })}
+          onChange={(e) => alterarEntrevistador({ unidade: digitado(e) })}
           placeholder="Ex.: CRAS Centro"
         />
         {erro('unidade')}

@@ -34,16 +34,16 @@ describe('Bairros da base do CECAD (aba Regiões)', () => {
     const avisar = vi.fn();
     render(<BairrosCecad regioes={REGIOES} podeCriarRegioes onIncluirBairro={onIncluirBairro} avisar={avisar} />);
 
-    expect(await screen.findByRole('checkbox', { name: 'Marcar Sao Jose' })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Marcar Bela Vista' })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: 'Marcar SAO JOSE' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Marcar BELA VISTA' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'Marcar Centro' })).toBeNull();
 
-    await usuario.click(screen.getByRole('checkbox', { name: 'Marcar Sao Jose' }));
-    await usuario.click(screen.getByRole('checkbox', { name: 'Marcar Bela Vista' }));
+    await usuario.click(screen.getByRole('checkbox', { name: 'Marcar SAO JOSE' }));
+    await usuario.click(screen.getByRole('checkbox', { name: 'Marcar BELA VISTA' }));
     await usuario.click(screen.getByRole('combobox', { name: 'Vincular os bairros marcados a uma região' }));
     await usuario.click(screen.getByRole('option', { name: 'Região Norte' }));
 
-    expect(onIncluirBairro).toHaveBeenCalledWith('r1', ['Sao Jose', 'Bela Vista']);
+    expect(onIncluirBairro).toHaveBeenCalledWith('r1', ['SAO JOSE', 'BELA VISTA']);
     expect(avisar).toHaveBeenCalledWith('2 bairros vinculados à Região Norte.');
   });
 

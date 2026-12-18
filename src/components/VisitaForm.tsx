@@ -22,7 +22,7 @@ import type {
   Visita,
   VisitaDados,
 } from '../types';
-import { MAX_TELEFONES } from '../types';
+import { LIMITE_OBSERVACOES, MAX_TELEFONES } from '../types';
 import type { PreenchimentoCecad } from '../utils/cecad';
 import { mesReferencia, preencherComCecad } from '../utils/cecad';
 import { formatarCep } from '../utils/cep';
@@ -30,6 +30,7 @@ import { formatarCPF, somenteDigitos, validarCPF } from '../utils/cpf';
 import { formatarTelefone, validarTelefone } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
 import { bairrosDasRegioes, encontrarRegiao, mesmoBairro } from '../utils/regioes';
+import { digitado, maiusculoSemAcento } from '../utils/texto';
 import { detalharScore, nivelPorScore } from '../utils/score';
 import { BadgePrioridade } from './Badges';
 import { Icone } from './Icone';
@@ -61,6 +62,8 @@ interface Props {
   inicial?: Visita;
   visitas: Visita[];
   regioes: Regiao[];
+  /** Desconto por tentativa sem sucesso (Configurações), para a prévia bater com a fila. */
+  pontosPorTentativa?: number;
   onSalvar: (dados: VisitaDados) => void;
   onFechar: () => void;
   /** Inclui um bairro digitado (ainda sem região) numa região existente. */
@@ -121,10 +124,21 @@ const deReferencia = (iso: string) => (iso ? ` (referência ${mesReferencia(iso)
 
 const OPCOES_DISPENSA = [{ value: '', label: 'Nenhuma' }, ...SITUACOES_DISPENSA];
 
-export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar, onIncluirBairro, onAbrirExistente }: Props) {
+export function VisitaForm({
+  modo,
+  inicial,
+  visitas,
+  regioes,
+  pontosPorTentativa,
+  onSalvar,
+  onFechar,
+  onIncluirBairro,
+  onAbrirExistente,
+}: Props) {
   const uid = useId();
   const [data, setData] = useState(isoParaBR(inicial?.dataSolicitacao ?? hojeISO()));
-  const [nome, setNome] = useState(inicial?.nome ?? '');
+  // Textos em maiúsculas e sem acentos (padrão do Cadastro Único); os de solicitações antigas já abrem convertidos.
+  const [nome, setNome] = useState(maiusculoSemAcento(inicial?.nome ?? ''));
   const [cpf, setCpf] = useState(formatarCPF(inicial?.cpf ?? ''));
   // O nº do prontuário saiu do formulário; o das solicitações antigas é mantido ao salvar.
   const prontuario = inicial?.prontuario ?? '';
@@ -141,11 +155,11 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       return { numero: formatarTelefone(t?.numero ?? ''), recado: t?.recado ?? false };
     }),
   );
-  const [rua, setRua] = useState(inicial?.rua ?? '');
-  const [numero, setNumero] = useState(inicial?.numero ?? '');
-  const [complemento, setComplemento] = useState(inicial?.complemento ?? '');
-  const [bairro, setBairro] = useState(inicial?.bairro ?? '');
-  const [referencia, setReferencia] = useState(inicial?.referencia ?? '');
+  const [rua, setRua] = useState(maiusculoSemAcento(inicial?.rua ?? ''));
+  const [numero, setNumero] = useState(maiusculoSemAcento(inicial?.numero ?? ''));
+  const [complemento, setComplemento] = useState(maiusculoSemAcento(inicial?.complemento ?? ''));
+  const [bairro, setBairro] = useState(maiusculoSemAcento(inicial?.bairro ?? ''));
+  const [referencia, setReferencia] = useState(maiusculoSemAcento(inicial?.referencia ?? ''));
   const [motivo, setMotivo] = useState<MotivoVisita | ''>(inicial?.motivo ?? '');
   const [condicoes, setCondicoes] = useState<CondicaoPrioritaria[]>(inicial?.condicoes ?? []);
   const [beneficio, setBeneficio] = useState(inicial?.beneficio ?? '');
@@ -154,6 +168,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
     inicial?.ultimaAtualizacao ? isoParaBR(inicial.ultimaAtualizacao) : '',
   );
   const [dispensa, setDispensa] = useState<SituacaoDispensa | ''>(inicial?.dispensa ?? '');
+  const [observacoes, setObservacoes] = useState(maiusculoSemAcento(inicial?.observacoes ?? ''));
   // A situação não é editada aqui: muda por Regularizar, Tirar da rota ou exportação de roteiro.
   const status: StatusVisita = modo === 'reabrir' ? 'PENDENTE' : inicial?.status ?? 'PENDENTE';
   const [tentouSalvar, setTentouSalvar] = useState(false);
@@ -190,19 +205,25 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
     return buscarPorCpf(visitas, cpfDigitos);
   }, [modo, cpfDigitos, visitas]);
 
-  // Prévia da prioridade enquanto o técnico preenche.
+  // Prévia da prioridade enquanto o técnico preenche (na edição, com o desconto das tentativas já feitas).
+  const tentativas = inicial?.tentativas;
   const previa = useMemo(() => {
     const iso = brParaISO(data);
     if (!iso || !motivo || !statusBeneficio) return null;
-    const d = detalharScore({
-      dataSolicitacao: iso,
-      motivo,
-      statusBeneficio,
-      condicoes,
-      ultimaAtualizacao: brParaISO(ultimaAtualizacao) ?? '',
-    });
+    const d = detalharScore(
+      {
+        dataSolicitacao: iso,
+        motivo,
+        statusBeneficio,
+        condicoes,
+        ultimaAtualizacao: brParaISO(ultimaAtualizacao) ?? '',
+        tentativas,
+      },
+      undefined,
+      pontosPorTentativa,
+    );
     return { detalhe: d, nivel: nivelPorScore(d.total) };
-  }, [data, motivo, statusBeneficio, condicoes, ultimaAtualizacao]);
+  }, [data, motivo, statusBeneficio, condicoes, ultimaAtualizacao, tentativas, pontosPorTentativa]);
 
   function validar(): Erros {
     const e: Erros = {};
@@ -259,7 +280,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       numero: numero.trim(),
       complemento: complemento.trim(),
       // Usa a grafia cadastrada na região quando o bairro digitado corresponde a um existente.
-      bairro: sugestoesBairro.find((b) => mesmoBairro(b, bairro)) ?? bairro.trim().replace(/\s+/g, ' '),
+      bairro: maiusculoSemAcento(sugestoesBairro.find((b) => mesmoBairro(b, bairro)) ?? bairro.trim().replace(/\s+/g, ' ')),
       referencia: referencia.trim(),
       cep: somenteDigitos(cep),
       motivo: motivo as MotivoVisita,
@@ -268,6 +289,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       statusBeneficio: statusBeneficio as StatusBeneficio,
       ultimaAtualizacao: brParaISO(ultimaAtualizacao) ?? '',
       dispensa,
+      observacoes: observacoes.trim(),
       status,
     });
   }
@@ -468,7 +490,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
             </label>
             <label className={`${classeCampo('nome')} span-2`}>
               <span>Nome completo *</span>
-              <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" />
+              <input value={nome} onChange={(e) => setNome(digitado(e))} autoComplete="off" />
               {msgErro('nome')}
             </label>
             <label className={classeCampo('data')}>
@@ -605,24 +627,25 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
           <div className="grade grade-4">
             <label className={`${classeCampo('rua')} span-3`}>
               <span>Rua / Logradouro *</span>
-              <input value={rua} onChange={(e) => setRua(e.target.value)} />
+              <input value={rua} onChange={(e) => setRua(digitado(e))} />
               {msgErro('rua')}
             </label>
             <label className={classeCampo('numero')}>
               <span>Número *</span>
-              <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="ou S/N" />
+              <input value={numero} onChange={(e) => setNumero(digitado(e))} placeholder="ou S/N" />
               {msgErro('numero')}
             </label>
             <label className="campo span-2">
               <span>Complemento</span>
-              <input value={complemento} onChange={(e) => setComplemento(e.target.value)} placeholder="Opcional" />
+              <input value={complemento} onChange={(e) => setComplemento(digitado(e))} placeholder="Opcional" />
             </label>
             <div className={`${classeCampo('bairro')} span-2`}>
               <label htmlFor={`${uid}-bairro`}>Bairro *</label>
               <Autocompletar
                 id={`${uid}-bairro`}
                 value={bairro}
-                onChange={setBairro}
+                onChange={(v) => setBairro(maiusculoSemAcento(v))}
+                maiusculo
                 sugestoes={sugestoesComRegiao}
                 placeholder="Comece a digitar para ver sugestões"
               />
@@ -659,7 +682,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
             </label>
             <label className="campo span-3">
               <span>Ponto de referência</span>
-              <input value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="Opcional" />
+              <input value={referencia} onChange={(e) => setReferencia(digitado(e))} placeholder="Opcional" />
             </label>
           </div>
         </fieldset>
@@ -754,6 +777,24 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
               </span>
             </p>
           )}
+        </fieldset>
+
+        <fieldset>
+          <legend>Observações</legend>
+          <p className="dica-campo">Opcional. Ex.: vai solicitar BPC, melhor horário para encontrar a família.</p>
+          <textarea
+            value={observacoes}
+            onChange={(e) => setObservacoes(digitado(e).slice(0, LIMITE_OBSERVACOES))}
+            maxLength={LIMITE_OBSERVACOES}
+            rows={3}
+            aria-label="Observações"
+          />
+          <div className="rodape-campo">
+            <span />
+            <span className="contador-caracteres">
+              {observacoes.length}/{LIMITE_OBSERVACOES}
+            </span>
+          </div>
         </fieldset>
       </form>
     </Modal>

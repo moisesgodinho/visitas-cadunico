@@ -68,6 +68,7 @@ export function CelulaMotivo({ v }: { v: VisitaPriorizada }) {
           )}
         </div>
       )}
+      {v.observacoes && <div className="obs-solicitacao">Obs.: {v.observacoes}</div>}
     </td>
   );
 }

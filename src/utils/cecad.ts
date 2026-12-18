@@ -2,6 +2,7 @@ import type { CondicaoPrioritaria, Telefone } from '../types';
 import { MAX_TELEFONES } from '../types';
 import { validarCPF } from './cpf';
 import { brParaISO, dateParaISO } from './date';
+import { maiusculoSemAcento } from './texto';
 import type { ValorCelula } from './leitorXlsx';
 import { ErroPlanilha, linhasXlsx } from './leitorXlsx';
 
@@ -354,15 +355,16 @@ export function preencherComCecad(pessoa: PessoaCecad, familia: FamiliaCecad | n
   if (familia?.temPcd) condicoes.push('PCD');
   if (familia?.rural) condicoes.push('ZONA_RURAL');
   const ultima = familia?.ultimaAtualizacao ?? '';
+  const texto = (valor: string | undefined) => maiusculoSemAcento(valor ?? '');
   return {
-    nome: pessoa.nome,
+    nome: texto(pessoa.nome),
     codigoFamiliar: pessoa.codigoFamiliar,
     telefones: familia?.telefones ?? [],
-    rua: familia?.rua ?? '',
-    numero: familia?.numero ?? '',
-    complemento: familia?.complemento ?? '',
-    bairro: familia?.bairro ?? '',
-    referencia: familia?.referencia ?? '',
+    rua: texto(familia?.rua),
+    numero: texto(familia?.numero),
+    complemento: texto(familia?.complemento),
+    bairro: texto(familia?.bairro),
+    referencia: texto(familia?.referencia),
     cep: familia?.cep ?? '',
     // Data futura não é aceita no formulário (ex.: relógio do computador atrasado).
     ultimaAtualizacao: ultima && ultima <= dateParaISO(hoje) ? ultima : '',

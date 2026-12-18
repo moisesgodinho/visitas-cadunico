@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { criarRegioesExemplo, criarVisitasExemplo } from '../data/mocks';
-import type { Visita } from '../types';
+import type { TentativaSemSucesso, Visita } from '../types';
+import { completarConfig } from './config';
 import { completarCPF, formatarCPF, validarCPF } from './cpf';
 import { brParaISO, diasDesde, isoParaBR, mascaraData } from './date';
 import { encontrarRegiao, nomeDeBairro } from './regioes';
@@ -22,6 +23,7 @@ function visita(parcial: Partial<Visita>): Visita {
     cep: '',
     ultimaAtualizacao: '',
     dispensa: '',
+    observacoes: '',
     rua: 'Rua A',
     numero: '1',
     complemento: '',
@@ -91,7 +93,7 @@ describe('Pontuação', () => {
       }),
       HOJE,
     );
-    expect(d).toEqual({ beneficio: 50, motivo: 30, condicoes: 55, espera: 10, desatualizacao: 0, total: 145 });
+    expect(d).toEqual({ beneficio: 50, motivo: 30, condicoes: 55, espera: 10, desatualizacao: 0, tentativas: 0, total: 145 });
   });
 
   it('urgência técnica sozinha já garante prioridade alta', () => {
@@ -120,6 +122,45 @@ describe('Pontuação', () => {
     );
     expect(fila.map((v) => v.id)).toEqual(['alta', 'em-rota', 'baixa', 'visitada-alta']);
   });
+
+  const tentativa = (data: string): TentativaSemSucesso => ({
+    data,
+    motivo: 'DOMICILIO_NAO_LOCALIZADO',
+    outroMotivo: '',
+    observacoes: '',
+    registradoEm: `${data}T10:00:00.000Z`,
+  });
+
+  it('tentativa sem sucesso desce a família na fila; contam até 3', () => {
+    const base = { statusBeneficio: 'BLOQUEADO', motivo: 'DENUNCIA', dataSolicitacao: '2026-12-05' } as const;
+    const sem = detalharScore(visita(base), HOJE);
+    const duas = detalharScore(visita({ ...base, tentativas: [tentativa('2026-12-10'), tentativa('2026-12-12')] }), HOJE);
+    expect(duas.tentativas).toBe(30);
+    expect(duas.total).toBe(sem.total - 30);
+    const cinco = visita({ ...base, tentativas: ['01', '02', '03', '04', '05'].map((d) => tentativa(`2026-12-${d}`)) });
+    expect(detalharScore(cinco, HOJE).tentativas).toBe(45);
+    // Pontos por tentativa ajustados em Configurações; 0 desliga o desconto.
+    expect(detalharScore(cinco, HOJE, 10).tentativas).toBe(30);
+    expect(detalharScore(cinco, HOJE, 0).total).toBe(sem.total);
+  });
+
+  it('a família que desceu volta a subir com os dias de espera', () => {
+    const pedidos = [
+      visita({ id: 'com-tentativa', dataSolicitacao: '2026-12-01', tentativas: [tentativa('2026-12-10')] }),
+      visita({ id: 'mais-nova', dataSolicitacao: '2026-12-05' }),
+    ];
+    // Pedida 4 dias antes, mas a tentativa tirou 15 pontos: fica atrás.
+    expect(priorizarFila(pedidos, [], HOJE).map((v) => v.id)).toEqual(['mais-nova', 'com-tentativa']);
+    // Sem desconto, a mais antiga vem na frente.
+    expect(priorizarFila(pedidos, [], HOJE, 0).map((v) => v.id)).toEqual(['com-tentativa', 'mais-nova']);
+  });
+
+  it('configuração salva antes da opção existir fica com 15 pontos por tentativa', () => {
+    expect(completarConfig({ tentativasParaComunicar: 3 }).pontosPorTentativa).toBe(15);
+    expect(completarConfig({ pontosPorTentativa: 0 }).pontosPorTentativa).toBe(0);
+    expect(completarConfig({ pontosPorTentativa: 99 }).pontosPorTentativa).toBe(15);
+    expect(completarConfig({ pontosPorTentativa: 2.5 }).pontosPorTentativa).toBe(15);
+  });
 });
 
 describe('Regiões e roteiro', () => {
@@ -131,13 +172,10 @@ describe('Regiões e roteiro', () => {
     expect(encontrarRegiao('Bairro Inexistente', regioes)).toBeNull();
   });
 
-  it('nome de bairro do CECAD (maiúsculas) em forma de título', () => {
-    expect(nomeDeBairro('PARQUE DAS FLORES')).toBe('Parque das Flores');
-    expect(nomeDeBairro('  VILA  SAO JOSE II ')).toBe('Vila Sao Jose II');
-    expect(nomeDeBairro('CONJUNTO HABITACIONAL SETOR A')).toBe('Conjunto Habitacional Setor A');
-    expect(nomeDeBairro('SANTA LUZIA-D OESTE')).toBe('Santa Luzia-D Oeste');
-    expect(nomeDeBairro('A VILA')).toBe('A Vila');
-    expect(nomeDeBairro('Jardim América')).toBe('Jardim América');
+  it('nome de bairro no padrão do Cadastro Único: maiúsculas, sem acentos, espaços simples', () => {
+    expect(nomeDeBairro('PARQUE DAS FLORES')).toBe('PARQUE DAS FLORES');
+    expect(nomeDeBairro('  Vila  São José II ')).toBe('VILA SAO JOSE II');
+    expect(nomeDeBairro('Jardim América')).toBe('JARDIM AMERICA');
   });
 
   it('ordena o roteiro: bairro de origem, depois bairro, rua e número', () => {

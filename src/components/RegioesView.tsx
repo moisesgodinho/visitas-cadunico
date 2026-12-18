@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import type { Regiao, Visita } from '../types';
 import { gerarId } from '../utils/id';
 import { encontrarRegiao, mesmoBairro, normalizarBairro } from '../utils/regioes';
+import { digitado } from '../utils/texto';
 import { BairrosCecad } from './BairrosCecad';
 import { Confirmacao } from './Confirmacao';
 import { Select } from './Select';
@@ -135,7 +136,7 @@ export function RegioesView({ regioes, visitas, onAlterar, onIncluirBairro, avis
             <span>Nova região</span>
             <input
               value={novaRegiao}
-              onChange={(e) => setNovaRegiao(e.target.value)}
+              onChange={(e) => setNovaRegiao(digitado(e))}
               placeholder='Ex.: "Região 4 - Setor Norte"'
             />
           </label>
@@ -265,7 +266,7 @@ function CartaoRegiao({ regiao, pendentes, podeEditar, onRenomear, onExcluir, on
         <input
           className="input-titulo"
           value={nome}
-          onChange={(e) => setNome(e.target.value)}
+          onChange={(e) => setNome(digitado(e))}
           onBlur={confirmarNome}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
@@ -303,7 +304,7 @@ function CartaoRegiao({ regiao, pendentes, podeEditar, onRenomear, onExcluir, on
       <form className="adicionar-bairro" onSubmit={adicionar}>
         <input
           value={novoBairro}
-          onChange={(e) => setNovoBairro(e.target.value)}
+          onChange={(e) => setNovoBairro(digitado(e))}
           placeholder="Ex.: Centro, Vila Nova"
           title="Digite um ou mais bairros separados por vírgula"
           aria-label={`Adicionar bairro à ${regiao.nome}`}

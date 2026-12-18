@@ -22,6 +22,7 @@ export const MOTIVOS: Opcao<MotivoVisita>[] = [
   { value: 'REVISAO_CADASTRAL', label: 'Revisão Cadastral (Prazo)', pontos: 20 },
   { value: 'DENUNCIA', label: 'Apuração de Irregularidade / Denúncia', pontos: 30 },
   { value: 'BPC_LOAS', label: 'Solicitação / Manutenção BPC-LOAS', pontos: 25 },
+  { value: 'EXCLUSAO_RENDA_CNIS', label: 'Exclusão de Pessoa com Renda (CNIS)', pontos: 20 },
   { value: 'INCLUSAO', label: 'Inclusão / Novo Cadastro', pontos: 10 },
   { value: 'ATUALIZACAO_ROTINA', label: 'Atualização de Rotina', pontos: 10 },
 ];
@@ -164,6 +165,14 @@ export const FIM_SUSPENSAO_BPC = '2027-07-01';
 /** Cadastro desatualizado: 1 ponto por mês completo desde a última atualização, até o limite abaixo. */
 export const PONTOS_POR_MES_DESATUALIZADO = 1;
 export const LIMITE_PONTOS_DESATUALIZACAO = 48;
+
+/**
+ * Tentativa sem sucesso: a família desce um pouco na fila (pontos por tentativa, ajustáveis em Configurações) e
+ * volta a subir com os dias de espera. Só as primeiras tentativas contam, para ela não sumir do fim da fila.
+ */
+export const PONTOS_POR_TENTATIVA_PADRAO = 15;
+export const MAX_PONTOS_POR_TENTATIVA = 50;
+export const MAX_TENTATIVAS_DESCONTADAS = 3;
 
 export const LABEL_MOTIVO_DOMICILIO = mapa(MOTIVOS_DOMICILIO);
 export const LABEL_ENCAMINHAMENTO = mapa(ENCAMINHAMENTOS);

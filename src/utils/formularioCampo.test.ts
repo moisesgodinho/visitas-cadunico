@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PONTOS_MOTIVO } from '../constants';
 import type { FormularioCampo } from '../types';
 import { mesesDesde } from './date';
 import {
@@ -65,6 +66,13 @@ describe('Formulário de Campo: itens 2, 6 e 7', () => {
     expect(outro.outroMotivoDomicilio).not.toBe('');
     expect(outro.entrevistador).toEqual(VALIDO.entrevistador);
     expect(outro.entrevistador).not.toBe(VALIDO.entrevistador);
+  });
+
+  it('motivo Exclusão de Pessoa com Renda (CNIS): 20 pontos e item 2.5 com o nome do motivo', () => {
+    expect(PONTOS_MOTIVO.EXCLUSAO_RENDA_CNIS).toBe(20);
+    const cnis = sugerirFormulario({ motivo: 'EXCLUSAO_RENDA_CNIS', condicoes: [] }, ENTREVISTADOR_VAZIO);
+    expect(cnis.motivosDomicilio).toEqual(['OUTRO']);
+    expect(cnis.outroMotivoDomicilio).toBe('Exclusão de Pessoa com Renda (CNIS)');
   });
 });
 

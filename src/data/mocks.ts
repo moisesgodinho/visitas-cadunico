@@ -50,6 +50,7 @@ interface Semente {
   nome: string;
   cpfBase: string;
   prontuario?: string;
+  observacoes?: string;
   /** Telefones (somente dígitos); os marcados com * são de recado. */
   telefones?: string[];
   rua: string;
@@ -93,7 +94,7 @@ const SEMENTES: Semente[] = [
       { haDias: 6, motivo: 'OUTRO', outroMotivo: 'Portaria do prédio não autorizou a entrada', observacoes: 'Deixado aviso com o porteiro.' },
     ] },
   { diasAtras: 5, nome: 'Francisca Rodrigues Sousa', cpfBase: '742913805', telefones: ['31999015527'], rua: 'Rua Santo Antônio', numero: '310', bairro: 'São José', motivo: 'DENUNCIA', condicoes: [], beneficio: 'Bolsa Família', statusBeneficio: 'ATIVO' },
-  { diasAtras: 1, nome: 'Antônio Marcos Pereira', atualizadoHaMeses: 3, cpfBase: '618374920', rua: 'Rua do Comércio', numero: '78', bairro: 'Centro', motivo: 'ATUALIZACAO_ROTINA', condicoes: [], statusBeneficio: 'SEM_BENEFICIO' },
+  { diasAtras: 1, nome: 'Antônio Marcos Pereira', atualizadoHaMeses: 3, observacoes: 'Vai solicitar BPC para a mãe.', cpfBase: '618374920', rua: 'Rua do Comércio', numero: '78', bairro: 'Centro', motivo: 'ATUALIZACAO_ROTINA', condicoes: [], statusBeneficio: 'SEM_BENEFICIO' },
   { diasAtras: 8, nome: 'Luzia Gomes da Silva', cpfBase: '390572816', telefones: ['31984476301*'], rua: 'Rua Ipê Amarelo', numero: '15', bairro: 'Bela Vista', referencia: 'Portão verde', motivo: 'AVERIGUACAO_UNIPESSOAL', condicoes: ['PCD'], beneficio: 'Bolsa Família', statusBeneficio: 'CANCELADO' },
   { diasAtras: 20, nome: 'Raimundo Nonato Alves', atualizadoHaMeses: 30, cpfBase: '804615273', prontuario: '1517', telefones: ['31993128864', '3132459021'], rua: 'Rua Girassol', numero: '402', bairro: 'Parque das Flores', motivo: 'BPC_LOAS', condicoes: ['PCD', 'BAIXA_LOCOMOCAO'], beneficio: 'BPC/LOAS', statusBeneficio: 'BLOQUEADO' },
   { diasAtras: 2, nome: 'Juliana Costa Barbosa', cpfBase: '257830164', telefones: ['31986604418'], rua: 'Rua da Esperança', numero: '57', complemento: 'Fundos', bairro: 'Vila Esperança', motivo: 'INCLUSAO', condicoes: ['GESTANTE'], statusBeneficio: 'SEM_BENEFICIO' },
@@ -143,6 +144,7 @@ export function criarVisitasExemplo(hoje: Date = new Date()): Visita[] {
     ultimaAtualizacao:
       s.atualizadoHaMeses === undefined ? '' : dateParaISO(adicionarDias(hoje, -Math.round(s.atualizadoHaMeses * 30.5))),
     dispensa: s.dispensa ?? '',
+    observacoes: s.observacoes ?? '',
     status: s.status ?? 'PENDENTE',
     criadoEm: agora,
     atualizadoEm: agora,

@@ -133,6 +133,19 @@ describe('Servidor: acesso', () => {
     expect(backup.dados.config.municipio).toBe('Belo Horizonte/MG');
   });
 
+  it('admin ajusta os pontos descontados por tentativa sem sucesso', async () => {
+    const atual = (await admin.req('GET', '/api/config')).corpo;
+    expect(atual.pontosPorTentativa).toBe(15);
+    expect((await admin.req('PUT', '/api/config', { ...atual, pontosPorTentativa: 99 })).status).toBe(400);
+    const r = await admin.req('PUT', '/api/config', { ...atual, pontosPorTentativa: 20 });
+    expect(r.status).toBe(200);
+    expect(r.corpo.pontosPorTentativa).toBe(20);
+    // Quem não manda o campo (versão anterior do site) não apaga o valor.
+    const { pontosPorTentativa: _p, ...semCampo } = r.corpo;
+    const r2 = await admin.req('PUT', '/api/config', semCampo);
+    expect(r2.corpo.pontosPorTentativa).toBe(20);
+  });
+
   it('bloqueia após 5 senhas erradas seguidas', async () => {
     const admin = new Cliente();
     await admin.entrar('admin', 'Senha-nova-2026');

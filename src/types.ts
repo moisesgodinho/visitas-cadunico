@@ -3,6 +3,7 @@ export type MotivoVisita =
   | 'REVISAO_CADASTRAL'
   | 'DENUNCIA'
   | 'BPC_LOAS'
+  | 'EXCLUSAO_RENDA_CNIS'
   | 'INCLUSAO'
   | 'ATUALIZACAO_ROTINA';
 
@@ -76,6 +77,8 @@ export interface Configuracao {
   enderecoPosto: string;
   /** Município/UF impresso no item 1.7 do Formulário de Campo (ex.: "Belo Horizonte/MG"). */
   municipio: string;
+  /** Pontos que cada tentativa sem sucesso tira da prioridade (0 desliga). */
+  pontosPorTentativa: number;
 }
 
 export interface Telefone {
@@ -121,6 +124,8 @@ export interface Visita {
   ultimaAtualizacao: string;
   /** Situação que dispensa a entrevista em domicílio (IN 20/2026); '' se nenhuma. */
   dispensa: SituacaoDispensa | '';
+  /** Observações da solicitação (ex.: "Vai solicitar BPC"); '' se não houver. Até LIMITE_OBSERVACOES caracteres. */
+  observacoes: string;
   status: StatusVisita;
   criadoEm: string;
   atualizadoEm: string;
@@ -169,6 +174,9 @@ export type TentativaDados = Omit<TentativaSemSucesso, 'registradoEm' | 'formula
 /** Limite de caracteres dos itens 4 e 5 do Formulário de Campo (Anexo II). */
 export const LIMITE_TEXTO_CAMPO = 350;
 
+/** Limite de caracteres das observações da solicitação. */
+export const LIMITE_OBSERVACOES = 350;
+
 /** Dados do Formulário de Campo (Anexo II) preenchidos ao regularizar a visita. */
 export interface Regularizacao {
   /** Data da visita/entrevista (AAAA-MM-DD). */
@@ -206,6 +214,8 @@ export interface DetalheScore {
   espera: number;
   /** Pontos por meses desde a última atualização cadastral. */
   desatualizacao: number;
+  /** Pontos descontados pelas tentativas sem sucesso (já subtraídos do total). */
+  tentativas: number;
   total: number;
 }
 

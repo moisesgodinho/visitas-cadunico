@@ -81,7 +81,7 @@ function montarLinhas(visitas: VisitaPriorizada[]): Linhas {
         [v.nome, `CPF ${formatarCPF(v.cpf)}`, ...(v.prontuario ? [`Prontuário ${v.prontuario}`] : []), ...(v.tipoCadastro ? [LABEL_TIPO_CADASTRO[v.tipoCadastro]] : []), ...v.telefones.map((t) => `Tel. ${formatarTelefone(t.numero)}${t.recado ? ' (recado)' : ''}`)].join('\n'),
         `${v.rua}, ${v.numero}${v.complemento ? ` - ${v.complemento}` : ''}\n${v.bairro}`,
         v.referencia,
-        [LABEL_MOTIVO[v.motivo], v.condicoes.map((c) => LABEL_CONDICAO[c]).join('; ')].filter(Boolean).join('\n'),
+        [LABEL_MOTIVO[v.motivo], v.condicoes.map((c) => LABEL_CONDICAO[c]).join('; '), v.observacoes && `Obs.: ${v.observacoes}`].filter(Boolean).join('\n'),
         [v.beneficio, LABEL_STATUS_BENEFICIO[v.statusBeneficio]].filter(Boolean).join('\n'),
         '',
       ].map(texto),

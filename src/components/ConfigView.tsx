@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { MAX_PONTOS_POR_TENTATIVA, MAX_TENTATIVAS_DESCONTADAS } from '../constants';
 import type { Configuracao, Entrevistador } from '../types';
 import { abrirComunicacaoOficial } from '../utils/comunicacaoOficial';
 import { limparFormulario, validarEntrevistador } from '../utils/formularioCampo';
+import { digitado } from '../utils/texto';
 import { CamposEntrevistador } from './CamposFormularioCampo';
 import { Icone } from './Icone';
 import { LinkNorma } from './LinkNorma';
@@ -25,6 +27,7 @@ const LIMITE_ENDERECO = 300;
  */
 export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props) {
   const [tentativas, setTentativas] = useState(String(config.tentativasParaComunicar));
+  const [pontos, setPontos] = useState(String(config.pontosPorTentativa));
   const [entrevistador, setEntrevistador] = useState<Entrevistador>(config.entrevistador);
   const [orgao, setOrgao] = useState(config.orgao);
   const [endereco, setEndereco] = useState(config.enderecoPosto);
@@ -37,13 +40,19 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
     !Number.isInteger(numero) || numero < MIN_TENTATIVAS || numero > MAX_TENTATIVAS
       ? `Informe um número de ${MIN_TENTATIVAS} a ${MAX_TENTATIVAS}.`
       : '';
+  const numeroPontos = Number(pontos);
+  const erroPontos =
+    pontos === '' || !Number.isInteger(numeroPontos) || numeroPontos > MAX_PONTOS_POR_TENTATIVA
+      ? `Informe um número de 0 a ${MAX_PONTOS_POR_TENTATIVA}.`
+      : '';
   // O entrevistador padrão é opcional: só é validado quando algum campo foi preenchido.
   const algumPreenchido = Object.values(entrevistador).some((v) => v.trim());
   const errosEntrevistador = algumPreenchido ? validarEntrevistador(entrevistador) : {};
-  const temErro = !!erroTentativas || Object.keys(errosEntrevistador).length > 0;
+  const temErro = !!erroTentativas || !!erroPontos || Object.keys(errosEntrevistador).length > 0;
 
   const novaConfig = (): Configuracao => ({
     tentativasParaComunicar: numero,
+    pontosPorTentativa: numeroPontos,
     entrevistador: algumPreenchido
       ? limparFormulario({
           motivosDomicilio: [],
@@ -114,6 +123,25 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
           </span>
           {mostrar && erroTentativas && <span className="msg-erro">{erroTentativas}</span>}
         </label>
+        <label className={`campo campo-numero campo-desconto${mostrar && erroPontos ? ' campo-erro' : ''}`}>
+          <span>Descontar da prioridade *</span>
+          <span className="campo-com-sufixo">
+            <input
+              inputMode="numeric"
+              value={pontos}
+              onChange={(e) => setPontos(e.target.value.replace(/\D/g, '').slice(0, 2))}
+              maxLength={2}
+              disabled={somenteLeitura}
+            />
+            <span className="texto-suave">pontos por tentativa</span>
+          </span>
+          {mostrar && erroPontos && <span className="msg-erro">{erroPontos}</span>}
+        </label>
+        <p className="dica-campo">
+          Cada tentativa sem sucesso desce a família na fila (contam até {MAX_TENTATIVAS_DESCONTADAS} tentativas). Ela volta a
+          subir com o tempo de espera, 1 ponto por dia, e a Urgência Técnica continua no topo. Com 0, as tentativas não
+          mudam a ordem da fila.
+        </p>
       </fieldset>
 
       <fieldset>
@@ -137,7 +165,7 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
           <span>Município/UF</span>
           <input
             value={municipio}
-            onChange={(e) => setMunicipio(e.target.value.slice(0, 80))}
+            onChange={(e) => setMunicipio(digitado(e).slice(0, 80))}
             placeholder="Ex.: Belo Horizonte/MG"
             maxLength={80}
             disabled={somenteLeitura}
@@ -158,7 +186,7 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
             <span>Órgão municipal</span>
             <input
               value={orgao}
-              onChange={(e) => setOrgao(e.target.value.slice(0, 120))}
+              onChange={(e) => setOrgao(digitado(e).slice(0, 120))}
               placeholder="Ex.: Prefeitura Municipal - Secretaria de Assistência Social"
               maxLength={120}
               disabled={somenteLeitura}
@@ -168,7 +196,7 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
             <span>Endereço do posto do Cadastro Único</span>
             <textarea
               value={endereco}
-              onChange={(e) => setEndereco(e.target.value.slice(0, LIMITE_ENDERECO))}
+              onChange={(e) => setEndereco(digitado(e).slice(0, LIMITE_ENDERECO))}
               maxLength={LIMITE_ENDERECO}
               rows={3}
               placeholder="Rua, número, bairro, horário de atendimento, telefone"

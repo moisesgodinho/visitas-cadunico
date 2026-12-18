@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConsultaCecad, SituacaoCecad } from '../api/tipos';
 import { criarVisitasExemplo } from '../data/mocks';
+import { LIMITE_OBSERVACOES } from '../types';
 import type { Visita } from '../types';
 import type { FamiliaCecad } from '../utils/cecad';
 import { VisitaForm } from './VisitaForm';
@@ -99,7 +100,7 @@ describe('VisitaForm com a base do CECAD', () => {
     await usuario.click(screen.getByRole('button', { name: /Completar com a base do CECAD/ }));
     await waitFor(() => expect(campo(/Código familiar/).value).toBe('00012345678'));
     expect(api).toHaveBeenCalledWith('GET', `/api/cecad/${EXEMPLO.cpf}`);
-    expect(campo(/Nome completo/).value).toBe('Nome Digitado Na Mao');
+    expect(campo(/Nome completo/).value).toBe('NOME DIGITADO NA MAO');
     expect(campo(/^CEP/).value).toBe('30110-000');
     expect(campo(/Última atualização cadastral/).value).toBe('20/08/2025');
     expect(screen.queryByRole('button', { name: /Completar com a base do CECAD/ })).toBeNull();
@@ -127,8 +128,8 @@ describe('VisitaForm com a base do CECAD', () => {
   });
 });
 
-describe('VisitaForm: tipo de cadastro', () => {
-  it('escolhe cadastro novo, atualização ou transferência e grava junto', async () => {
+describe('VisitaForm: tipo de cadastro e observações', () => {
+  it('escolhe cadastro novo, atualização ou transferência e grava junto com as observações', async () => {
     const usuario = userEvent.setup();
     const onSalvar = abrir('editar', { ...EXEMPLO, tipoCadastro: '' });
     // O nº do prontuário saiu do formulário, mas o das solicitações antigas é mantido ao salvar.
@@ -145,9 +146,16 @@ describe('VisitaForm: tipo de cadastro', () => {
       'Transferência',
     ]);
     await usuario.click(screen.getByRole('option', { name: 'Transferência' }));
+    await usuario.type(screen.getByRole('textbox', { name: 'Observações' }), '  Vai solicitar BPC  ');
+    expect(document.querySelector('.form-visita .contador-caracteres')?.textContent).toBe(`21/${LIMITE_OBSERVACOES}`);
     await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     expect(onSalvar).toHaveBeenCalledWith(
-      expect.objectContaining({ tipoCadastro: 'TRANSFERENCIA', cpf: EXEMPLO.cpf, prontuario: EXEMPLO.prontuario }),
+      expect.objectContaining({
+        tipoCadastro: 'TRANSFERENCIA',
+        observacoes: 'VAI SOLICITAR BPC',
+        cpf: EXEMPLO.cpf,
+        prontuario: EXEMPLO.prontuario,
+      }),
     );
   });
 });

@@ -9,15 +9,21 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - Cadastro de solicitações começando pelo CPF, com máscara/validação (dígitos verificadores). Se o CPF já existir, o
   formulário sugere **Editar solicitação** (pendente ou em rota, que não podem ser duplicadas) ou **Voltar para a fila**
   (visita já realizada).
+- Os campos de texto aceitam só **maiúsculas sem acentos**, no padrão do Cadastro Único: o que é digitado (ou vem
+  da base do CECAD) é convertido na hora ("Conceição" → "CONCEICAO"); uma solicitação antiga fica convertida quando é
+  aberta e salva. Ficam de fora usuário, senha, e-mail e as buscas.
 - Campos opcionais de **tipo de cadastro** (cadastro novo, atualização ou transferência; aparece na fila, nas
   planilhas e no PDF do roteiro), **código familiar**, **CEP**, até **2 telefones** (com marcação "de
   recado", só para contato durante a visita), **última atualização cadastral** e **situação de dispensa da entrevista
   em domicílio** (IN SAGICAD nº 20/2026). O formulário avisa quando a situação dispensa a visita, quando o motivo é
   BPC (Portaria MDS nº 1.199/2026: entrevista em domicílio não exigida até 01/07/2027) e quando a condição Zona Rural /
-  Difícil Acesso pode ser hipótese de dispensa.
+  Difícil Acesso pode ser hipótese de dispensa. No fim do formulário, **Observações** opcionais (ex.: "Vai solicitar
+  BPC"), que aparecem na fila, nas planilhas e no PDF do roteiro.
 - Pontuação automática e classificação **ALTA (≥ 80) / MÉDIA (45–79) / BAIXA (< 45)**, com a lista ordenada por prioridade.
   A pontuação soma benefício, motivo, condições, **1 ponto por dia de espera** e **1 ponto por mês sem atualização
-  cadastral** (até 48), seguindo a priorização de cadastros desatualizados do Anexo I.
+  cadastral** (até 48), seguindo a priorização de cadastros desatualizados do Anexo I. Cada **tentativa sem sucesso
+  tira 15 pontos** (contam até 3; o valor é ajustável em Configurações e 0 desliga): a família desce um pouco na fila e
+  volta a subir com os dias de espera.
   Cada situação tem a sua aba no menu lateral (com contador): **Fila de Visitas** (Pendentes), **Em Rota** e **Visitados**.
   Passe o mouse sobre o selo de prioridade para ver o detalhamento dos pontos.
 - **Base do CECAD** (aba Administração): o administrador carrega as planilhas extraídas do CECAD (`TUDO.xlsx`, ou
@@ -36,8 +42,7 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   preenchimento. Carregar de novo substitui a base inteira (faça a cada nova extração). A base não entra no backup
   `.json`, mas fica nas cópias diárias do banco. Na aba **Regiões** aparecem os bairros das famílias da base, com o
   número de famílias de cada um (grafias que só diferem em acento ou maiúsculas contam como um bairro), para vincular
-  cada bairro, ou vários marcados de uma vez, a uma região. Como o CECAD grava os nomes em maiúsculas e sem acento,
-  o bairro entra na região como "Sao Jose"; se quiser o acento, remova e adicione de novo com a grafia certa.
+  cada bairro, ou vários marcados de uma vez, a uma região.
 - Configuração de regiões (agrupamento de bairros) com atalho para vincular bairros ainda sem região (os das
   solicitações e os da base do CECAD).
 - **Sugerir na Região**: lista as pendências da mesma região (mesmo bairro primeiro) para montar o roteiro.
@@ -82,7 +87,7 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   IN nº 23/2026, IN nº 20/2026 com a IN nº 22/2026, IN nº 18/2026, Portaria MDS nº 1.199/2026, Portaria MC nº 810/2022,
   Informe nº 93) e onde aparece no sistema, com links para os documentos oficiais no site do MDS. As citações das
   normas nas telas também são links. *Os links precisam de acesso à internet.*
-- Aba **Configurações**: número de tentativas para "Comunicar o RUF", município/UF (item 1.7 do Formulário de Campo)
+- Aba **Configurações**: número de tentativas para "Comunicar o RUF", pontos descontados por tentativa, município/UF (item 1.7 do Formulário de Campo)
   e dados da Comunicação Oficial (órgão e endereço do posto) valem para toda a equipe e só o administrador altera; o entrevistador padrão (item 7) é pessoal.
 
 ### Uso por mais de uma pessoa

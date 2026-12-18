@@ -23,7 +23,7 @@ describe('Exportação Excel', () => {
       'Bairro',
       'Rua/Logradouro', 'Número', 'Complemento', 'Ponto de Referência', 'Motivo da Visita',
       'Condições Prioritárias', 'Benefício', 'Status do Benefício', 'Última Atualização Cadastral',
-      'Dispensa da Entrevista em Domicílio', 'Situação',
+      'Dispensa da Entrevista em Domicílio', 'Observações', 'Situação',
     ]);
     expect(ws.rowCount).toBe(3 + fila.length);
     expect(ws.getCell(4, 4).value).toBe(fila[0].nome);

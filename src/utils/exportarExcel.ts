@@ -47,6 +47,7 @@ const COLUNAS: Coluna[] = [
     centralizar: true,
   },
   { titulo: 'Dispensa da Entrevista em Domicílio', largura: 24, valor: (v) => (v.dispensa ? LABEL_DISPENSA[v.dispensa] : '') },
+  { titulo: 'Observações', largura: 30, valor: (v) => v.observacoes },
   { titulo: 'Situação', largura: 11, valor: (v) => LABEL_STATUS_VISITA[v.status], centralizar: true },
 ];
 
