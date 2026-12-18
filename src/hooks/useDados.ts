@@ -38,7 +38,7 @@ function ehVisita(x: unknown): x is Visita {
 }
 
 /**
- * Estado central da aplicação, guardado no servidor do CRAS e compartilhado pela equipe.
+ * Estado central da aplicação, guardado no servidor do Cadastro Único e compartilhado pela equipe.
  * As alterações são gravadas no servidor antes de aparecerem na tela; as dos colegas chegam
  * pela sincronização periódica. Se duas pessoas alteram a mesma solicitação, a segunda recebe
  * um aviso de conflito e a tela é atualizada com a versão do servidor.

@@ -4,6 +4,7 @@ import { LABEL_PERFIL } from './api/tipos';
 import { AdminView } from './components/AdminView';
 import { AvisoDadosAntigos } from './components/AvisoDadosAntigos';
 import { ConfigView } from './components/ConfigView';
+import { Confirmacao } from './components/Confirmacao';
 import { FormTrocarSenha } from './components/Entrada';
 import { FilaView } from './components/FilaView';
 import { InsucessoForm } from './components/InsucessoForm';
@@ -20,6 +21,8 @@ import type { ModoFormulario } from './components/VisitaForm';
 import { VisitadosView } from './components/VisitadosView';
 import { useDados } from './hooks/useDados';
 import type { Configuracao, Entrevistador, RegularizacaoDados, TentativaDados, Visita, VisitaDados, VisitaPriorizada } from './types';
+import { LABEL_STATUS_VISITA } from './constants';
+import { formatarCPF } from './utils/cpf';
 import { hojeISO } from './utils/date';
 import { exportarPlanilha, slugArquivo } from './utils/exportarExcel';
 import { abrirAbaParaPdf, gerarPdfRoteiro, mostrarPdf } from './utils/exportarPdf';
@@ -77,6 +80,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   const [regularizandoId, setRegularizandoId] = useState<string | null>(null);
   const [registroId, setRegistroId] = useState<string | null>(null);
   const [insucessoId, setInsucessoId] = useState<string | null>(null);
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   // Recalcula prioridades sempre que os dados mudam (o tempo de espera depende do dia atual).
   // Cada situação tem a sua aba: Pendentes na fila, Em Rota e Visitados (dos mais recentes aos mais antigos).
@@ -102,6 +106,8 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   const registroAberto = registroId ? [...fila, ...visitados].find((v) => v.id === registroId) ?? null : null;
   const insucesso = insucessoId ? fila.find((v) => v.id === insucessoId) ?? null : null;
   const origemSugestao = sugestaoId ? fila.find((v) => v.id === sugestaoId) ?? null : null;
+  // Se um colega excluir a mesma solicitação antes, a confirmação some sozinha.
+  const excluindo = excluindoId ? visitas.find((v) => v.id === excluindoId) ?? null : null;
 
   const { incluirBairro: incluirBairroNoServidor, salvarEntrevistador } = dados;
   const incluirBairro = useCallback(
@@ -142,6 +148,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   const fecharRegularizacao = useCallback(() => setRegularizandoId(null), []);
   const fecharRegistro = useCallback(() => setRegistroId(null), []);
   const fecharInsucesso = useCallback(() => setInsucessoId(null), []);
+  const fecharExclusao = useCallback(() => setExcluindoId(null), []);
 
   async function salvar(d: VisitaDados) {
     if (!form.aberto) return;
@@ -164,13 +171,20 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   }
 
   function excluir(v: VisitaPriorizada) {
-    if (window.confirm(`Excluir a solicitação de ${v.nome}? Esta ação não pode ser desfeita.`)) {
-      void umaGravacao(async () => {
-        const ok = await dados.removerVisita(v.id);
-        if (ok) avisar('Solicitação excluída.');
-        return ok;
-      });
-    }
+    setExcluindoId(v.id);
+  }
+
+  async function confirmarExclusao() {
+    if (!excluindo) return;
+    const alvo = excluindo;
+    await umaGravacao(async () => {
+      const ok = await dados.removerVisita(alvo.id);
+      if (ok) {
+        avisar(`Solicitação de ${alvo.nome} excluída.`);
+        setExcluindoId(null);
+      }
+      return ok;
+    });
   }
 
   function tirarDaRota(v: VisitaPriorizada) {
@@ -360,7 +374,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
             </span>
             <div className="topo-titulo">
               <h1>VISITAS DOMICILIARES</h1>
-              <p>Cadastro Único · Gestão da fila e roteirização de visitas do CRAS</p>
+              <p>Gestão da fila e roteirização de visitas do Cadastro Único</p>
             </div>
           </div>
           <button
@@ -439,7 +453,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
         <div className="principal">
           {!dados.conectado && (
             <div className="faixa-erro" role="alert">
-              Sem conexão com o servidor do CRAS. Enquanto a conexão não voltar, nada pode ser salvo e a tela não recebe
+              Sem conexão com o servidor do Cadastro Único. Enquanto a conexão não voltar, nada pode ser salvo e a tela não recebe
               as alterações dos colegas.{' '}
               <button type="button" className="btn btn-pequeno" onClick={() => void dados.sincronizar()}>
                 Tentar de novo
@@ -532,7 +546,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
 
           <footer className="rodape-app">
             <span>
-              Versão {__APP_VERSION__} · Dados no servidor do CRAS
+              Versão {__APP_VERSION__} · Dados no servidor do Cadastro Único
               {dados.sincronizadoEm && ` · Atualizado às ${horaCurta(dados.sincronizadoEm)}`}
             </span>
             <strong>Visitas Domiciliares · Cadastro Único</strong>
@@ -589,6 +603,37 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
           onGerarPdf={gerarPdfRoteiroSelecionado}
           onFechar={fecharSugestao}
         />
+      )}
+
+      {excluindo && (
+        <Confirmacao
+          key={excluindo.id}
+          titulo="Excluir solicitação"
+          textoConfirmar="Excluir"
+          textoAguarde="Excluindo..."
+          perigo
+          onConfirmar={confirmarExclusao}
+          onCancelar={fecharExclusao}
+        >
+          <p>
+            Deseja excluir a solicitação de <strong>{excluindo.nome}</strong>?
+          </p>
+          <div className="confirmacao-detalhes">
+            {excluindo.cpf && (
+              <div>
+                CPF: <strong>{formatarCPF(excluindo.cpf)}</strong>
+              </div>
+            )}
+            <div>
+              Endereço:{' '}
+              {[excluindo.rua && `${excluindo.rua}${excluindo.numero ? `, ${excluindo.numero}` : ''}`, excluindo.bairro]
+                .filter(Boolean)
+                .join(' – ')}
+            </div>
+            <div>Situação: {LABEL_STATUS_VISITA[excluindo.status]}</div>
+          </div>
+          <p className="texto-suave">Esta ação não pode ser desfeita.</p>
+        </Confirmacao>
       )}
 
       {trocandoSenha && (

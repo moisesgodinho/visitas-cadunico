@@ -271,10 +271,10 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
 
       <section className="painel-admin">
         <h3>
-          <Icone nome="rota" /> Acesso pela rede do CRAS
+          <Icone nome="rota" /> Acesso pela rede do Cadastro Único
         </h3>
         <p>
-          A equipe abre o sistema no navegador, em qualquer computador ligado à rede do CRAS, por um destes endereços
+          A equipe abre o sistema no navegador, em qualquer computador ligado à rede do Cadastro Único, por um destes endereços
           (o primeiro usa o nome do computador servidor e continua valendo se o IP mudar):
         </p>
         {info ? (
@@ -298,7 +298,7 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
         </div>
         <p className="dica-campo">
           O atalho abre o sistema com um clique. Copie o arquivo para a área de trabalho de cada computador da equipe. Por
-          segurança, o sistema funciona somente dentro da rede do CRAS: os dados das famílias não ficam expostos na
+          segurança, o sistema funciona somente dentro da rede do Cadastro Único: os dados das famílias não ficam expostos na
           internet.
         </p>
       </section>

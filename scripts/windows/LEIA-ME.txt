@@ -1,9 +1,10 @@
 VISITAS DOMICILIARES - CADASTRO UNICO
-Servidor para a rede do CRAS
+Servidor para a rede do Cadastro Unico
 =====================================
 
-O sistema fica instalado em UM computador do CRAS (o "servidor"). A equipe abre
-o sistema pelo navegador, em qualquer computador da rede, sem instalar nada.
+O sistema fica instalado em UM computador do Cadastro Unico (o "servidor").
+A equipe abre o sistema pelo navegador, em qualquer computador da rede, sem
+instalar nada.
 Os dados ficam somente nesse computador (pasta "dados"), nao vao para a internet.
 
 

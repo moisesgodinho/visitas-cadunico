@@ -1,7 +1,7 @@
 # Visitas Domiciliares · CadÚnico
 
 Aplicação web (React + TypeScript + Vite) para gerenciar a fila de visitas domiciliares do Cadastro Único e
-montar roteiros de campo por região. Roda num computador servidor do CRAS e a equipe usa pelo navegador, na rede
+montar roteiros de campo por região. Roda num computador servidor do Cadastro Único e a equipe usa pelo navegador, na rede
 local, sem depender de internet. Cada pessoa entra com o próprio usuário e senha; o administrador dá e tira acessos.
 
 ## Funcionalidades
@@ -27,11 +27,14 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   para entrevistador, acompanhante (a dupla prevista no art. 4º, IV, da IN SAGICAD nº 21/2026), data e veículo, e
   coluna em branco para anotações. O PDF abre em nova aba (ou é baixado, se o
   navegador bloquear).
-- **Formulário de Campo impresso** (modelo do Anexo II): uma folha frente e verso por família, com o item 1 (família,
-  endereço e telefones), o item 2 pré-marcado pelo motivo da solicitação e o item 7 com o entrevistador padrão já
-  preenchidos; código familiar, CEP, município e os itens 3 a 6 ficam para preencher à mão. Traz também um quadro de
-  uso interno (prioridade, motivo, ponto de referência, tentativas anteriores). Pode ser impresso pelo ícone de
-  impressora de cada família, pelo botão **Formulários de Campo (PDF)** da aba *Em Rota* ou junto com o PDF do roteiro
+- **Formulário de Campo impresso**: o próprio modelo oficial do Anexo II (páginas 15 e 16 do PDF de anexos da
+  IN SAGICAD/MDS nº 23/2026, guardadas em `src/assets/anexo-ii-formulario-campo.pdf`), uma folha frente e verso por
+  família, com o item 1 (família, endereço e telefones), o item 2 marcado pelo motivo da solicitação e o item 7 com o
+  entrevistador padrão escritos por cima; código familiar, CEP, município e os itens 3 a 6 ficam para preencher à
+  mão. Os espaçamentos irregulares do modelo foram igualados (todas as linhas do item 1 com a mesma altura e a mesma
+  distância entre os itens do 3); o resto do desenho é o do MDS. Se o MDS publicar outra versão, troque o arquivo e
+  confira as medidas em `src/utils/formularioCampoPdf.ts`. Pode ser impresso pelo ícone de impressora de cada
+  família, pelo botão **Formulários de Campo (PDF)** da aba *Em Rota* ou junto com o PDF do roteiro
   (opção "Incluir no PDF o Formulário de Campo de cada família" em *Sugerir na Região*).
 - Ao gerar o roteiro (planilha ou PDF), o sistema pergunta se as visitas selecionadas devem ir para *Em Rota*.
 - Aba **Em Rota**: visitas que estão em campo, com **Regularizar**, **Sem sucesso** e **Tirar da rota**, e com
@@ -107,7 +110,7 @@ Comandos do servidor (`node dist-server/servidor.mjs ajuda`): `criar-admin LOGIN
 
 ### Por que não publicar na internet (Vercel etc.)
 
-O sistema guarda CPF, endereço e telefone de famílias. Deixá-lo acessível só dentro da rede do CRAS reduz muito o
+O sistema guarda CPF, endereço e telefone de famílias. Deixá-lo acessível só dentro da rede do Cadastro Único reduz muito o
 risco de vazamento (LGPD). Uma página hospedada na internet também não consegue falar com um servidor da rede local:
 o navegador bloqueia (página `https` chamando endereço `http` da rede privada). O "link fácil" é o próprio endereço
 da rede, `http://NOME-DO-PC:8080`, com o atalho da área de trabalho. Se a TI da prefeitura puder, peça um nome

@@ -5,7 +5,7 @@ import { formatarCPF } from './cpf';
 import { dataHoraBR } from './date';
 import { mesmoBairro } from './regioes';
 import { formatarTelefone } from './telefone';
-import { adicionarFormularios } from './formularioCampoPdf';
+import { juntarFormularios } from './formularioCampoPdf';
 import { texto } from './pdfComum';
 
 export { abrirAbaParaPdf, mostrarPdf, texto } from './pdfComum';
@@ -214,7 +214,7 @@ export async function gerarPdfRoteiro(opcoes: OpcoesPdfRoteiro): Promise<Blob> {
       (t) => t > 0 && !quebrarAntes.has(t) && paginaDaLinha[t] !== paginaDaLinha[t + 1],
     );
     if (orfaos.length === 0 || tentativa >= 20) {
-      if (opcoes.formularios) adicionarFormularios(doc, opcoes.visitas, opcoes.formularios, false);
+      if (opcoes.formularios) return juntarFormularios(doc.output('arraybuffer'), opcoes.visitas, opcoes.formularios);
       return doc.output('blob');
     }
     // Corrige um por vez: mover um título muda a posição de todos os seguintes.

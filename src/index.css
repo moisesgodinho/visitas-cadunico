@@ -403,6 +403,17 @@ select {
   background: var(--alta-fundo);
 }
 
+.btn-perigo-cheio {
+  background: var(--alta);
+  border-color: var(--alta);
+  color: #fff;
+}
+
+.btn-perigo-cheio:hover:not(:disabled) {
+  background: #9e1009;
+  border-color: #9e1009;
+}
+
 .btn-contorno-claro {
   background: transparent;
   color: #fff;
@@ -1657,6 +1668,11 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
   outline: none;
 }
 
+.modal-pequena {
+  max-width: 480px;
+  margin-top: 12vh;
+}
+
 .modal-media {
   max-width: 680px;
 }
@@ -1687,6 +1703,19 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
   padding: 8px 24px 16px;
   overflow-y: auto;
   flex: 1;
+}
+
+.confirmacao-corpo p + p {
+  margin-top: 10px;
+}
+
+.confirmacao-detalhes {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--alta);
+  background: var(--alta-fundo);
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 .modal-rodape {

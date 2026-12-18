@@ -7,7 +7,7 @@ interface Props {
   onFechar: () => void;
   children: ReactNode;
   rodape?: ReactNode;
-  largura?: 'media' | 'grande';
+  largura?: 'pequena' | 'media' | 'grande';
 }
 
 export function Modal({ titulo, subtitulo, onFechar, children, rodape, largura = 'media' }: Props) {

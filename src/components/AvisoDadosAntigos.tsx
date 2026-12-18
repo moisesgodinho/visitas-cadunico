@@ -67,7 +67,7 @@ export function AvisoDadosAntigos({ avisar }: { avisar: (msg: string, tipo?: 'ok
     <div className="faixa-aviso" role="note">
       <span>
         Este navegador ainda guarda dados da versão antiga do sistema ({visitas.length} solicitação(ões)), que ficavam só
-        neste computador. Agora os dados ficam no servidor do CRAS. Por segurança (LGPD), apague a cópia antiga daqui.
+        neste computador. Agora os dados ficam no servidor do Cadastro Único. Por segurança (LGPD), apague a cópia antiga daqui.
       </span>
       <span className="faixa-aviso-botoes">
         <button type="button" className="btn btn-pequeno" onClick={baixar}>

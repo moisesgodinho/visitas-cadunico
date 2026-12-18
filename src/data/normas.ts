@@ -88,6 +88,7 @@ export const NORMAS: Record<IdNorma, Norma> = {
     paraQueServe:
       'Formulário preenchido em cada visita: data, família, motivo do cadastro em domicílio (item 2), entrevista realizada ou não e o motivo (item 3), informações coletadas (item 4), conclusões (item 5), encaminhamentos (item 6) e identificação do entrevistador (item 7).',
     noSistema: [
+      'Formulário de Campo impresso (o próprio modelo oficial, já preenchido)',
       'Telas "Regularizar" e "Sem sucesso"',
       'Histórico da visita',
       'Planilha de Visitados (.xlsx)',

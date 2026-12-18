@@ -58,8 +58,8 @@ export default function Raiz() {
       return (
         <TelaEntrada titulo="Sem conexão com o servidor">
           <p>
-            Não foi possível falar com o servidor do sistema. Confira se o computador servidor do CRAS está ligado e se
-            você está na rede do CRAS.
+            Não foi possível falar com o servidor do sistema. Confira se o computador servidor do Cadastro Único está ligado e se
+            você está na rede do Cadastro Único.
           </p>
           <button type="button" className="btn btn-primario" onClick={() => void conferirSessao()}>
             Tentar de novo

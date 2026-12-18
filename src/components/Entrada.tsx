@@ -16,7 +16,7 @@ export function TelaEntrada({ titulo, children }: { titulo: string; children: Re
           </span>
           <div className="topo-titulo">
             <h1>VISITAS DOMICILIARES</h1>
-            <p>Cadastro Único · Gestão da fila e roteirização de visitas do CRAS</p>
+            <p>Gestão da fila e roteirização de visitas do Cadastro Único</p>
           </div>
         </div>
       </header>
@@ -27,7 +27,7 @@ export function TelaEntrada({ titulo, children }: { titulo: string; children: Re
         </section>
       </main>
       <footer className="rodape-app">
-        <span>Uso interno · Rede do CRAS · Versão {__APP_VERSION__}</span>
+        <span>Uso interno · Rede do Cadastro Único · Versão {__APP_VERSION__}</span>
         <strong>Visitas Domiciliares · Cadastro Único</strong>
       </footer>
     </div>
@@ -99,7 +99,7 @@ export function Login({ onEntrar, aviso }: { onEntrar: (eu: Eu) => void; aviso?:
         </button>
       </form>
       <p className="texto-suave entrada-dica">
-        Não tem acesso ou esqueceu a senha? Fale com o administrador do sistema no CRAS.
+        Não tem acesso ou esqueceu a senha? Fale com o administrador do sistema no Cadastro Único.
       </p>
     </TelaEntrada>
   );
