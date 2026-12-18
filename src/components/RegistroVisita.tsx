@@ -1,7 +1,7 @@
 import { LABEL_MOTIVO_INSUCESSO, ORIENTACAO_INSUCESSO } from '../constants';
 import type { Configuracao, FormularioCampo, Regularizacao, TentativaSemSucesso, VisitaPriorizada } from '../types';
 import { abrirComunicacaoOficial } from '../utils/comunicacaoOficial';
-import { formatarCPF } from '../utils/cpf';
+import { rotuloCpf } from '../utils/cpf';
 import { isoParaBR } from '../utils/date';
 import { descreverEncaminhamentos, descreverEntrevistador, descreverMotivosDomicilio } from '../utils/formularioCampo';
 import { Icone } from './Icone';
@@ -127,7 +127,7 @@ export function RegistroVisita({ visita, config, onAvisar, onFechar }: Props) {
       onFechar={onFechar}
       subtitulo={
         <>
-          <strong>{visita.nome}</strong> · CPF {formatarCPF(visita.cpf)} · {logradouro(visita)}, {visita.numero} · {visita.bairro}
+          <strong>{visita.nome}</strong> · {rotuloCpf(visita.cpf)} · {logradouro(visita)}, {visita.numero} · {visita.bairro}
         </>
       }
       rodape={

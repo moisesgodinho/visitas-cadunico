@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { LABEL_CONDICAO, LABEL_MOTIVO } from '../constants';
 import type { VisitaPriorizada } from '../types';
-import { formatarCPF } from '../utils/cpf';
+import { rotuloCpf } from '../utils/cpf';
 import { isoParaBR } from '../utils/date';
 import { mesmoBairro } from '../utils/regioes';
 import { ordenarRoteiro } from '../utils/roteiro';
@@ -101,7 +101,7 @@ export function SugestaoRegiao({ origem, fila, onExportar, onGerarPdf, onFechar 
           <div className="sugestao-linha1">
             <strong>{v.nome}</strong>
             {ehOrigem && <span className="etiqueta">Visita de origem</span>}
-            <span className="texto-suave">CPF {formatarCPF(v.cpf)}</span>
+            <span className="texto-suave">{rotuloCpf(v.cpf)}</span>
           </div>
           <div className="sugestao-linha2">
             {logradouro(v)}, {v.numero}

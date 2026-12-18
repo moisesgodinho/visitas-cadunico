@@ -8,7 +8,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 
 - Cadastro de solicitações começando pelo CPF, com máscara/validação (dígitos verificadores). Se o CPF já existir, o
   formulário sugere **Editar solicitação** (pendente ou em rota, que não podem ser duplicadas) ou **Voltar para a fila**
-  (visita já realizada).
+  (visita já realizada). Para quem **não tem CPF**, marque "Não tem CPF": a solicitação é gravada sem ele e aparece
+  como "Sem CPF"; nesse caso a base do CECAD não é consultada e não há conferência de solicitação repetida.
 - Os campos de texto aceitam só **maiúsculas sem acentos**, no padrão do Cadastro Único: o que é digitado (ou vem
   da base do CECAD) é convertido na hora ("Conceição" → "CONCEICAO"); uma solicitação antiga fica convertida quando é
   aberta e salva. Ficam de fora usuário, senha, e-mail e as buscas.
@@ -39,7 +40,7 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   quando a do CECAD é mais recente. Ao carregar a base, as solicitações pendentes e em rota recebem a data da última
   atualização cadastral do CECAD (quando mais recente) e o código familiar e o CEP que estiverem em branco; a fila
   passa a marcar **Cadastro atualizado em...** (atualização posterior ao pedido: confira se a visita ainda é
-  necessária) e **Fora da base do CECAD** (CPF que não está na base, fora os pedidos de inclusão), com filtro próprio
+  necessária) e **Fora da base do CECAD** (CPF que não está na base, fora os pedidos de inclusão e as pessoas sem CPF), com filtro próprio
   (**CECAD**). As planilhas são lidas no navegador:
   para o servidor vão só nome, CPF e código familiar das pessoas com CPF e, das famílias delas, os dados usados no
   preenchimento. Carregar de novo substitui a base inteira (faça a cada nova extração). A base não entra no backup

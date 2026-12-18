@@ -1,7 +1,7 @@
 import type { CellHookData, RowInput } from 'jspdf-autotable';
 import { LABEL_CONDICAO, LABEL_MOTIVO, LABEL_NIVEL, LABEL_STATUS_BENEFICIO, LABEL_TIPO_CADASTRO } from '../constants';
 import type { Configuracao, NivelPrioridade, VisitaPriorizada } from '../types';
-import { formatarCPF } from './cpf';
+import { rotuloCpf } from './cpf';
 import { dataHoraBR } from './date';
 import { mesmoBairro } from './regioes';
 import { formatarTelefone } from './telefone';
@@ -79,7 +79,7 @@ function montarLinhas(visitas: VisitaPriorizada[]): Linhas {
       [
         String(i + 1),
         `${LABEL_NIVEL[v.nivel].toUpperCase()}\n${v.score} pts`,
-        [v.nome, `CPF ${formatarCPF(v.cpf)}`, ...(v.prontuario ? [`Prontuário ${v.prontuario}`] : []), ...(v.tipoCadastro ? [LABEL_TIPO_CADASTRO[v.tipoCadastro]] : []), ...v.telefones.map((t) => `Tel. ${formatarTelefone(t.numero)}${t.recado ? ' (recado)' : ''}`)].join('\n'),
+        [v.nome, rotuloCpf(v.cpf), ...(v.prontuario ? [`Prontuário ${v.prontuario}`] : []), ...(v.tipoCadastro ? [LABEL_TIPO_CADASTRO[v.tipoCadastro]] : []), ...v.telefones.map((t) => `Tel. ${formatarTelefone(t.numero)}${t.recado ? ' (recado)' : ''}`)].join('\n'),
         `${logradouro(v)}, ${v.numero}${v.complemento ? ` - ${v.complemento}` : ''}\n${v.bairro}`,
         v.referencia,
         [LABEL_MOTIVO[v.motivo], v.condicoes.map((c) => LABEL_CONDICAO[c]).join('; '), v.observacoes && `Obs.: ${v.observacoes}`].filter(Boolean).join('\n'),

@@ -144,7 +144,7 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
             </div>
             <div>
               <dt>CPF</dt>
-              <dd>{formatarCPF(visita.cpf)}</dd>
+              <dd>{visita.cpf ? formatarCPF(visita.cpf) : 'Sem CPF'}</dd>
             </div>
             {visita.prontuario && (
               <div>

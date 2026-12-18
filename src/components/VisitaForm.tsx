@@ -142,6 +142,8 @@ export function VisitaForm({
   // Textos em maiúsculas e sem acentos (padrão do Cadastro Único); os de solicitações antigas já abrem convertidos.
   const [nome, setNome] = useState(maiusculoSemAcento(inicial?.nome ?? ''));
   const [cpf, setCpf] = useState(formatarCPF(inicial?.cpf ?? ''));
+  // Pessoa sem CPF: a solicitação é gravada com o CPF vazio.
+  const [semCpf, setSemCpf] = useState(!!inicial && !inicial.cpf);
   // O nº do prontuário saiu do formulário; o das solicitações antigas é mantido ao salvar.
   const prontuario = inicial?.prontuario ?? '';
   const [tipoCadastro, setTipoCadastro] = useState<TipoCadastro | ''>(inicial?.tipoCadastro ?? '');
@@ -198,7 +200,7 @@ export function VisitaForm({
   const bairroLimpo = bairro.trim().replace(/\s+/g, ' ');
   const regiaoDoBairro = bairroLimpo ? encontrarRegiao(bairroLimpo, regioes) : null;
 
-  const cpfDigitos = somenteDigitos(cpf);
+  const cpfDigitos = semCpf ? '' : somenteDigitos(cpf);
   const duplicado = useMemo(() => {
     if (cpfDigitos.length !== 11 || status === 'VISITADO') return null;
     return (
@@ -240,7 +242,9 @@ export function VisitaForm({
     if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
     else if (iso > hojeISO()) e.data = 'A data da solicitação não pode ser futura.';
     if (nome.trim().split(/\s+/).length < 2) e.nome = 'Informe o nome completo (nome e sobrenome).';
-    if (!validarCPF(cpf)) e.cpf = 'CPF inválido. Confira os números digitados.';
+    if (semCpf) {
+      // Sem CPF não há o que conferir.
+    } else if (!validarCPF(cpf)) e.cpf = 'CPF inválido. Confira os números digitados. Se a pessoa não tem CPF, marque "Não tem CPF".';
     else if (duplicado) e.cpf = `Já existe solicitação ${duplicado.status === 'EM_ROTA' ? 'em rota' : 'pendente'} para este CPF (${duplicado.nome}).`;
     telefones.forEach((t, i) => {
       if (somenteDigitos(t.numero) && !validarTelefone(t.numero)) {
@@ -427,6 +431,15 @@ export function VisitaForm({
     }
   }
 
+  function alternarSemCpf(marcado: boolean) {
+    setSemCpf(marcado);
+    if (!marcado) return;
+    setCpf('');
+    cpfConsultado.current = '';
+    if (preenchido.current) desfazerPreenchimento();
+    setAvisoCecad(null);
+  }
+
   function alterarTelefone(i: number, mudanca: Partial<(typeof telefones)[number]>) {
     setTelefones((atual) => atual.map((t, j) => (j === i ? { ...t, ...mudanca } : t)));
   }
@@ -477,18 +490,27 @@ export function VisitaForm({
         <fieldset>
           <legend>Identificação</legend>
           <div className="grade grade-4">
-            <label className={classeCampo('cpf')}>
-              <span>CPF *</span>
+            <div className={classeCampo('cpf')}>
+              <label htmlFor={`${uid}-cpf`}>CPF{semCpf ? '' : ' *'}</label>
               <input
+                id={`${uid}-cpf`}
                 inputMode="numeric"
-                placeholder="000.000.000-00"
+                placeholder={semCpf ? 'Não tem CPF' : '000.000.000-00'}
                 value={cpf}
                 onChange={(e) => mudarCpf(e.target.value)}
                 maxLength={14}
+                disabled={semCpf}
                 autoFocus
               />
+              <label className="check-sem-cpf">
+                <input type="checkbox" checked={semCpf} onChange={(e) => alternarSemCpf(e.target.checked)} />
+                <span>Não tem CPF</span>
+              </label>
               {msgErro('cpf') ??
-                (cpfDigitos.length === 11 &&
+                (semCpf ? (
+                  <span className="texto-suave dica-sem-cpf">Sem CPF, a base do CECAD não é consultada.</span>
+                ) : (
+                  cpfDigitos.length === 11 &&
                   (validarCPF(cpf) ? (
                     duplicado ? (
                       <span className="msg-erro">CPF já está na fila{existente ? '' : ` (${duplicado.nome})`}.</span>
@@ -499,8 +521,9 @@ export function VisitaForm({
                     )
                   ) : (
                     <span className="msg-erro">CPF inválido</span>
-                  )))}
-            </label>
+                  ))
+                ))}
+            </div>
             <label className={`${classeCampo('nome')} span-2`}>
               <span>Nome completo *</span>
               <input value={nome} onChange={(e) => setNome(digitado(e))} autoComplete="off" />

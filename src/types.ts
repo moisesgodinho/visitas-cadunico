@@ -99,7 +99,7 @@ export interface Visita {
   /** Data da solicitação no formato ISO (AAAA-MM-DD). Exibida como DD/MM/AAAA. */
   dataSolicitacao: string;
   nome: string;
-  /** Somente os 11 dígitos, sem máscara. */
+  /** Somente os 11 dígitos, sem máscara; '' quando a pessoa não tem CPF. */
   cpf: string;
   /** Número do prontuário da família no CRAS (opcional, texto livre). */
   prontuario: string;

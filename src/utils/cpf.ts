@@ -20,6 +20,11 @@ function digitoVerificador(base: string): number {
 }
 
 /** Valida os dois dígitos verificadores do CPF. Rejeita sequências repetidas (111.111.111-11). */
+/** "CPF 000.000.000-00", ou "Sem CPF" para quem não tem (CPF vazio). */
+export function rotuloCpf(cpf: string): string {
+  return cpf ? `CPF ${formatarCPF(cpf)}` : 'Sem CPF';
+}
+
 export function validarCPF(valor: string): boolean {
   const d = somenteDigitos(valor);
   if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;

@@ -134,7 +134,7 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
             </div>
             <div>
               <dt>CPF</dt>
-              <dd>{formatarCPF(visita.cpf)}</dd>
+              <dd>{visita.cpf ? formatarCPF(visita.cpf) : 'Sem CPF'}</dd>
             </div>
             {visita.prontuario && (
               <div>

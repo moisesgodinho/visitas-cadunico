@@ -12,8 +12,10 @@ const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 /** Confere os campos essenciais de uma solicitação; retorna o nome do primeiro campo inválido. */
 export function campoInvalidoVisita(v: Record<string, unknown>): string | null {
   for (const campo of ['id', 'nome', 'cpf', 'rua', 'numero', 'bairro'] as const) {
-    if (!ehTexto(v[campo]) || (campo !== 'numero' && !v[campo])) return campo;
+    if (!ehTexto(v[campo]) || (campo !== 'numero' && campo !== 'cpf' && !v[campo])) return campo;
   }
+  // CPF vazio: pessoa que não tem CPF.
+  if (v.cpf !== '' && !/^\d{11}$/.test(v.cpf as string)) return 'cpf';
   if (!ehTexto(v.dataSolicitacao) || !DATA_ISO.test(v.dataSolicitacao)) return 'dataSolicitacao';
   if (!ehTexto(v.motivo) || !(v.motivo in LABEL_MOTIVO)) return 'motivo';
   if (!ehTexto(v.statusBeneficio) || !(v.statusBeneficio in LABEL_STATUS_BENEFICIO)) return 'statusBeneficio';

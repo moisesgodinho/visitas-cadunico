@@ -133,6 +133,38 @@ describe('VisitaForm com a base do CECAD', () => {
   });
 });
 
+describe('VisitaForm: pessoa sem CPF', () => {
+  it('"Não tem CPF" limpa o CPF e desfaz o que a base do CECAD preencheu', async () => {
+    const usuario = userEvent.setup();
+    api.mockImplementation(async (_m: string, caminho: string) => encontrada(caminho.slice(-11)));
+    abrir('novo');
+    await usuario.type(campo(/^CPF/), '38172645007');
+    await waitFor(() => expect(campo(/Nome completo/).value).toMatch(/joana/i));
+
+    await usuario.click(screen.getByRole('checkbox', { name: 'Não tem CPF' }));
+    expect(campo(/^CPF/).value).toBe('');
+    expect(campo(/^CPF/).disabled).toBe(true);
+    expect(campo(/Nome completo/).value).toBe('');
+    expect(campo(/Código familiar/).value).toBe('');
+    expect(screen.getByText(/Sem CPF, a base do CECAD não é consultada/)).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it('grava com o CPF vazio; ao editar, a opção já vem marcada', async () => {
+    const usuario = userEvent.setup();
+    const onSalvar = abrir('editar', EXEMPLO);
+    await usuario.click(screen.getByRole('checkbox', { name: 'Não tem CPF' }));
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ cpf: '', nome: EXEMPLO.nome.toUpperCase() }));
+
+    cleanup();
+    abrir('editar', { ...EXEMPLO, cpf: '' });
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Não tem CPF' }).checked).toBe(true);
+    expect(campo(/^CPF/).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Completar com a base do CECAD/ })).toBeNull();
+  });
+});
+
 describe('VisitaForm: tipo de logradouro', () => {
   it('vem preenchido pela base do CECAD', async () => {
     const usuario = userEvent.setup();

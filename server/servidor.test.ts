@@ -358,6 +358,9 @@ describe('Servidor: solicitações compartilhadas', () => {
     const futura = await criar('56392017461', { ultimaAtualizacao: '2024-01-01', cep: '30111000' });
     const fora = await criar('65403182780', { motivo: 'REVISAO_CADASTRAL' });
     const inclusao = await criar('74516293846', { motivo: 'INCLUSAO' });
+    // Duas pessoas sem CPF: não são tomadas como a mesma solicitação.
+    const semCpf1 = await criar('', { motivo: 'REVISAO_CADASTRAL', nome: 'PESSOA SEM CPF UM' });
+    const semCpf2 = await criar('', { motivo: 'REVISAO_CADASTRAL', nome: 'PESSOA SEM CPF DOIS' });
 
     const familia = (codigo: string, ultimaAtualizacao: string, cep: string) => ({
       codigoFamiliar: codigo,
@@ -410,6 +413,9 @@ describe('Servidor: solicitações compartilhadas', () => {
     expect(cruzamento.foraDaBase).toContain(fora.id);
     expect(cruzamento.foraDaBase).not.toContain(inclusao.id);
     expect(cruzamento.foraDaBase).not.toContain(desatualizada.id);
+    // Sem CPF não dá para procurar na base: não aparece como fora dela.
+    expect(cruzamento.foraDaBase).not.toContain(semCpf1.id);
+    expect(cruzamento.foraDaBase).not.toContain(semCpf2.id);
     expect(JSON.stringify(cruzamento)).not.toContain('PESSOA');
 
     const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string; detalhe: string }[];
@@ -421,6 +427,6 @@ describe('Servidor: solicitações compartilhadas', () => {
     expect((await admin.req('PUT', '/api/cecad', baseCecad)).corpo.filaAtualizada).toBe(0);
     await admin.req('DELETE', '/api/cecad');
     expect((await a.req('GET', '/api/cecad/fila')).corpo).toEqual({ situacao: null, foraDaBase: [] });
-    for (const v of [desatualizada, emDia, futura, fora, inclusao]) await a.req('DELETE', `/api/visitas/${v.id}`);
+    for (const v of [desatualizada, emDia, futura, fora, inclusao, semCpf1, semCpf2]) await a.req('DELETE', `/api/visitas/${v.id}`);
   });
 });

@@ -619,6 +619,27 @@ select {
   accent-color: var(--azul);
 }
 
+.check-sem-cpf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.campo .check-sem-cpf input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: var(--azul);
+}
+
+.dica-sem-cpf {
+  font-size: 0.8rem;
+}
+
 .check-recado.marcado {
   border-color: var(--azul);
   background: var(--azul-claro);

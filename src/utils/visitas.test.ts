@@ -165,6 +165,13 @@ describe('Telefones e prontuário', () => {
     expect(campoInvalidoVisita({ ...bruta, tipoCadastro: 'OUTRO' })).toBe('tipoCadastro');
   });
 
+  it('CPF vazio é aceito (pessoa sem CPF); CPF incompleto, não', () => {
+    const bruta = criarVisitasExemplo()[0] as unknown as Record<string, unknown>;
+    expect(campoInvalidoVisita({ ...bruta, cpf: '' })).toBeNull();
+    expect(campoInvalidoVisita({ ...bruta, cpf: '123' })).toBe('cpf');
+    expect(campoInvalidoVisita({ ...bruta, cpf: undefined })).toBe('cpf');
+  });
+
   it('observações: vazias em dados antigos; texto longo demais é recusado pelo servidor', () => {
     const { observacoes: _o, ...antiga } = criarVisitasExemplo()[0];
     const [semCampo, comTexto] = normalizarVisitas([antiga, { ...antiga, observacoes: 'Vai solicitar BPC' }]);

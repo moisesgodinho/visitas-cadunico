@@ -42,14 +42,16 @@ function prepararVisita(bruta: unknown): Visita {
   const campo = campoInvalidoVisita(resto);
   if (campo) throw new ErroHttp(400, `Solicitação inválida (campo "${campo}").`);
   const [v] = normalizarVisitas([resto as unknown as Visita]);
-  if (!/^\d{11}$/.test(v.cpf)) throw new ErroHttp(400, 'Solicitação inválida (campo "cpf").');
+  // CPF vazio: pessoa que não tem CPF.
+  if (!/^(\d{11})?$/.test(v.cpf)) throw new ErroHttp(400, 'Solicitação inválida (campo "cpf").');
   if (JSON.stringify(v).length > TAMANHO_MAXIMO_VISITA) throw new ErroHttp(413, 'Solicitação grande demais.');
   return v;
 }
 
 /** Uma família não pode ter duas solicitações abertas (Pendente ou Em Rota). */
 function conferirCpfDuplicado(db: Banco, v: Visita) {
-  if (v.status === 'VISITADO') return;
+  // Sem CPF não há como saber se é a mesma pessoa.
+  if (v.status === 'VISITADO' || !v.cpf) return;
   const outra = db
     .prepare("SELECT dados FROM visitas WHERE cpf = ? AND id <> ? AND status IN ('PENDENTE', 'EM_ROTA') LIMIT 1")
     .get(v.cpf, v.id) as { dados: string } | undefined;
@@ -98,7 +100,7 @@ export function atualizarFilaComCecad(
   let seq = 0;
   const contagem = { data: 0, codigo: 0, cep: 0, total: 0 };
   for (const { versao, atualizadoPor: _a, ...v } of abertas) {
-    const c = doCpf(v.cpf);
+    const c = v.cpf ? doCpf(v.cpf) : null;
     if (!c) continue;
     const mudancas: Partial<Visita> = {};
     const data = c.familia?.ultimaAtualizacao ?? '';
@@ -130,7 +132,7 @@ export function atualizarFilaComCecad(
   return contagem.total;
 }
 
-/** Solicitações abertas cujo CPF não está na base do CECAD (as de inclusão/novo cadastro não entram). */
+/** Solicitações abertas cujo CPF não está na base do CECAD (as de inclusão/novo cadastro e as sem CPF não entram). */
 export function abertasForaDoCecad(db: Banco): string[] {
   return (
     db
@@ -138,6 +140,7 @@ export function abertasForaDoCecad(db: Banco): string[] {
         `SELECT v.id FROM visitas v
           WHERE v.status IN ('PENDENTE', 'EM_ROTA')
             AND COALESCE(json_extract(v.dados, '$.motivo'), '') <> 'INCLUSAO'
+            AND v.cpf <> ''
             AND NOT EXISTS (SELECT 1 FROM cecad_pessoas p WHERE p.cpf = v.cpf)
           ORDER BY v.rowid`,
       )

@@ -1,7 +1,7 @@
 import { LABEL_CONDICAO, LABEL_DISPENSA, LABEL_MOTIVO, LABEL_TIPO_CADASTRO } from '../constants';
 import type { ReactNode } from 'react';
 import type { VisitaPriorizada } from '../types';
-import { formatarCPF } from '../utils/cpf';
+import { rotuloCpf } from '../utils/cpf';
 import { formatarTelefone } from '../utils/telefone';
 import { BadgeBeneficio } from './Badges';
 import { Icone } from './Icone';
@@ -13,7 +13,7 @@ export function CelulaPessoa({ v, children }: { v: VisitaPriorizada; children?: 
   return (
     <td className="col-pessoa">
       <strong className="celula-destaque">{v.nome}</strong>
-      <div className="texto-suave nowrap">CPF {formatarCPF(v.cpf)}</div>
+      <div className="texto-suave nowrap">{rotuloCpf(v.cpf)}</div>
       {v.prontuario && <div className="texto-suave nowrap">Prontuário {v.prontuario}</div>}
       {v.tipoCadastro && <div className="texto-suave nowrap">{LABEL_TIPO_CADASTRO[v.tipoCadastro]}</div>}
       {v.telefones.length > 0 && (
