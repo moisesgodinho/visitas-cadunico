@@ -5,6 +5,7 @@ import { formatarCPF } from '../utils/cpf';
 import { formatarTelefone } from '../utils/telefone';
 import { BadgeBeneficio } from './Badges';
 import { Icone } from './Icone';
+import { logradouro } from '../utils/endereco';
 
 /** Células compartilhadas entre as tabelas da Fila e dos Visitados. */
 
@@ -35,7 +36,7 @@ export function CelulaEndereco({ v }: { v: VisitaPriorizada }) {
   return (
     <td className="col-endereco">
       <div>
-        {v.rua}, {v.numero}
+        {logradouro(v)}, {v.numero}
         {v.complemento && ` - ${v.complemento}`}
       </div>
       <div className="celula-linha">

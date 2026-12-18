@@ -12,6 +12,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - Os campos de texto aceitam só **maiúsculas sem acentos**, no padrão do Cadastro Único: o que é digitado (ou vem
   da base do CECAD) é convertido na hora ("Conceição" → "CONCEICAO"); uma solicitação antiga fica convertida quando é
   aberta e salva. Ficam de fora usuário, senha, e-mail e as buscas.
+- O endereço tem o **tipo de logradouro** (RUA, AVENIDA, TRAVESSA... com sugestões, ou digitado) separado do nome.
+  Nas solicitações antigas o tipo estava junto com o nome; ao abrir para editar, ele vai para o campo próprio.
 - Campos opcionais de **tipo de cadastro** (cadastro novo, atualização ou transferência; aparece na fila, nas
   planilhas e no PDF do roteiro), **código familiar**, **CEP**, até **2 telefones** (com marcação "de
   recado", só para contato durante a visita), **última atualização cadastral** e **situação de dispensa da entrevista
@@ -29,7 +31,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - **Base do CECAD** (aba Administração): o administrador carrega as planilhas extraídas do CECAD (`TUDO.xlsx`, ou
   `PESSOA.xlsx` com `FAMILIA.xlsx`, escolhidas juntas). Numa solicitação nova, ao digitar um CPF que está na base, o
   formulário preenche os campos ainda vazios: nome da pessoa (do RF ou de outro membro), código familiar, telefones
-  (o tipo "recado" vem marcado), endereço com CEP e ponto de referência, última atualização cadastral, Bolsa Família e
+  (o tipo "recado" vem marcado), endereço com tipo de logradouro (RUA, AVENIDA...), CEP e ponto de referência, última
+  atualização cadastral, Bolsa Família e
   as condições Pessoa Idosa (alguém da família com 60 anos ou mais), PcD (alguém da família com deficiência) e Zona
   Rural. Se o CPF for trocado, o que veio da base e não foi alterado é desfeito. Ao editar uma solicitação, o botão
   **Completar com a base do CECAD** faz o mesmo nos campos vazios e troca a data da última atualização cadastral

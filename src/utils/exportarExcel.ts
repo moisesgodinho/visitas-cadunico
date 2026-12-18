@@ -1,3 +1,4 @@
+import { logradouro } from './endereco';
 import type { Borders, Fill, Worksheet } from 'exceljs';
 import {
   LABEL_CONDICAO,
@@ -32,7 +33,7 @@ const COLUNAS: Coluna[] = [
   { titulo: 'Telefones', largura: 26, valor: (v) => descreverTelefones(v.telefones) },
   { titulo: 'Região', largura: 22, valor: (v) => v.regiao?.nome ?? 'Sem região' },
   { titulo: 'Bairro', largura: 20, valor: (v) => v.bairro },
-  { titulo: 'Rua/Logradouro', largura: 28, valor: (v) => v.rua },
+  { titulo: 'Rua/Logradouro', largura: 28, valor: (v) => logradouro(v) },
   { titulo: 'Número', largura: 8, valor: (v) => v.numero, centralizar: true },
   { titulo: 'Complemento', largura: 14, valor: (v) => v.complemento },
   { titulo: 'Ponto de Referência', largura: 26, valor: (v) => v.referencia },

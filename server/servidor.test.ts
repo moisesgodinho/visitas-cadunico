@@ -243,7 +243,8 @@ describe('Servidor: solicitações compartilhadas', () => {
     await admin.entrar('admin', 'Senha-nova-2026');
     const familia = {
       codigoFamiliar: '00123456789',
-      rua: 'RUA DAS FLORES',
+      tipoLogradouro: 'RUA',
+      rua: 'DAS FLORES',
       numero: '120',
       complemento: 'CASA 2',
       bairro: 'CENTRO',

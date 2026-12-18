@@ -1,6 +1,7 @@
 import { LABEL_CONDICAO, LABEL_MOTIVO, LABEL_STATUS_BENEFICIO, LABEL_STATUS_VISITA, LABEL_TIPO_CADASTRO } from '../constants';
 import { LIMITE_OBSERVACOES } from '../types';
 import type { Regiao } from '../types';
+import { LIMITE_TIPO_LOGRADOURO } from './endereco';
 
 /** Validações de estrutura usadas no backup e no servidor (dados vindos de fora do formulário). */
 
@@ -22,6 +23,9 @@ export function campoInvalidoVisita(v: Record<string, unknown>): string | null {
     return 'tipoCadastro';
   }
   if (v.observacoes !== undefined && (!ehTexto(v.observacoes) || v.observacoes.length > LIMITE_OBSERVACOES)) return 'observacoes';
+  if (v.tipoLogradouro !== undefined && (!ehTexto(v.tipoLogradouro) || v.tipoLogradouro.length > LIMITE_TIPO_LOGRADOURO)) {
+    return 'tipoLogradouro';
+  }
   if (v.telefones !== undefined && !Array.isArray(v.telefones)) return 'telefones';
   if (v.tentativas !== undefined && !Array.isArray(v.tentativas)) return 'tentativas';
   return null;

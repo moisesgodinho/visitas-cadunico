@@ -31,6 +31,7 @@ import { formatarTelefone, validarTelefone } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
 import { bairrosDasRegioes, encontrarRegiao, mesmoBairro } from '../utils/regioes';
 import { digitado, maiusculoSemAcento } from '../utils/texto';
+import { LIMITE_TIPO_LOGRADOURO, logradouro, separarTipoLogradouro, TIPOS_LOGRADOURO } from '../utils/endereco';
 import { detalharScore, nivelPorScore } from '../utils/score';
 import { BadgePrioridade } from './Badges';
 import { Icone } from './Icone';
@@ -123,6 +124,7 @@ interface PreenchimentoFeito {
 const deReferencia = (iso: string) => (iso ? ` (referência ${mesReferencia(iso)})` : '');
 
 const OPCOES_DISPENSA = [{ value: '', label: 'Nenhuma' }, ...SITUACOES_DISPENSA];
+const SUGESTOES_TIPO_LOGRADOURO = TIPOS_LOGRADOURO.map((t) => ({ value: t }));
 
 export function VisitaForm({
   modo,
@@ -155,7 +157,14 @@ export function VisitaForm({
       return { numero: formatarTelefone(t?.numero ?? ''), recado: t?.recado ?? false };
     }),
   );
-  const [rua, setRua] = useState(maiusculoSemAcento(inicial?.rua ?? ''));
+  // Nas solicitações antigas o tipo veio junto com o nome ("RUA GIRASSOL"): ao abrir, ele vai para o campo dele.
+  const [enderecoInicial] = useState(() =>
+    inicial?.tipoLogradouro
+      ? { tipoLogradouro: inicial.tipoLogradouro, rua: inicial.rua }
+      : separarTipoLogradouro(inicial?.rua ?? ''),
+  );
+  const [tipoLogradouro, setTipoLogradouro] = useState(maiusculoSemAcento(enderecoInicial.tipoLogradouro));
+  const [rua, setRua] = useState(maiusculoSemAcento(enderecoInicial.rua));
   const [numero, setNumero] = useState(maiusculoSemAcento(inicial?.numero ?? ''));
   const [complemento, setComplemento] = useState(maiusculoSemAcento(inicial?.complemento ?? ''));
   const [bairro, setBairro] = useState(maiusculoSemAcento(inicial?.bairro ?? ''));
@@ -238,7 +247,7 @@ export function VisitaForm({
         e[`telefone${i}` as 'telefone0' | 'telefone1'] = 'Telefone incompleto: informe DDD + número.';
       }
     });
-    if (!rua.trim()) e.rua = 'Informe a rua ou logradouro.';
+    if (!rua.trim()) e.rua = 'Informe o nome da rua ou logradouro.';
     if (!numero.trim()) e.numero = 'Informe o número (ou S/N).';
     if (!bairro.trim()) e.bairro = 'Informe o bairro.';
     if (somenteDigitos(cep) && somenteDigitos(cep).length !== 8) e.cep = 'CEP incompleto: são 8 números.';
@@ -276,6 +285,7 @@ export function VisitaForm({
       telefones: telefones
         .map((t) => ({ numero: somenteDigitos(t.numero), recado: t.recado }))
         .filter((t) => t.numero),
+      tipoLogradouro: tipoLogradouro.trim().replace(/\s+/g, ' '),
       rua: rua.trim(),
       numero: numero.trim(),
       complemento: complemento.trim(),
@@ -303,6 +313,7 @@ export function VisitaForm({
     const limpar = (valor: string) => (atual: string) => (valor && atual === valor ? '' : atual);
     setNome(limpar(d.nome));
     setCodigoFamiliar(limpar(d.codigoFamiliar));
+    setTipoLogradouro(limpar(d.tipoLogradouro));
     setRua(limpar(d.rua));
     setNumero(limpar(d.numero));
     setComplemento(limpar(d.complemento));
@@ -355,6 +366,7 @@ export function VisitaForm({
     const vaiMudar =
       vazioComDado(nome, d.nome) ||
       vazioComDado(codigoFamiliar, d.codigoFamiliar) ||
+      vazioComDado(tipoLogradouro, d.tipoLogradouro) ||
       vazioComDado(rua, d.rua) ||
       vazioComDado(numero, d.numero) ||
       vazioComDado(complemento, d.complemento) ||
@@ -372,6 +384,7 @@ export function VisitaForm({
     const encher = (valor: string) => (atual: string) => (atual.trim() ? atual : valor);
     setNome(encher(d.nome));
     setCodigoFamiliar(encher(d.codigoFamiliar));
+    setTipoLogradouro(encher(d.tipoLogradouro));
     setRua(encher(d.rua));
     setNumero(encher(d.numero));
     setComplemento(encher(d.complemento));
@@ -518,7 +531,7 @@ export function VisitaForm({
                 ) : (
                   <>
                     Já existe solicitação <strong>{existente.status === 'EM_ROTA' ? 'em rota' : 'pendente'}</strong> para
-                    este CPF: <strong>{existente.nome}</strong>, {existente.rua}, {existente.numero} · {existente.bairro},
+                    este CPF: <strong>{existente.nome}</strong>, {logradouro(existente)}, {existente.numero} · {existente.bairro},
                     solicitada em {isoParaBR(existente.dataSolicitacao)}. Edite essa solicitação em vez de cadastrar outra.
                   </>
                 )}
@@ -625,8 +638,19 @@ export function VisitaForm({
         <fieldset>
           <legend>Endereço</legend>
           <div className="grade grade-4">
-            <label className={`${classeCampo('rua')} span-3`}>
-              <span>Rua / Logradouro *</span>
+            <div className="campo">
+              <label htmlFor={`${uid}-tipo-logradouro`}>Tipo de logradouro</label>
+              <Autocompletar
+                id={`${uid}-tipo-logradouro`}
+                value={tipoLogradouro}
+                onChange={(v) => setTipoLogradouro(maiusculoSemAcento(v).slice(0, LIMITE_TIPO_LOGRADOURO))}
+                maiusculo
+                sugestoes={SUGESTOES_TIPO_LOGRADOURO}
+                placeholder="Ex.: RUA, AVENIDA"
+              />
+            </div>
+            <label className={`${classeCampo('rua')} span-2`}>
+              <span>Nome da rua / logradouro *</span>
               <input value={rua} onChange={(e) => setRua(digitado(e))} />
               {msgErro('rua')}
             </label>

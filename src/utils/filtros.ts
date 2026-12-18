@@ -1,6 +1,7 @@
 import type { Regiao, Visita } from '../types';
 import { somenteDigitos } from './cpf';
 import { normalizarBairro } from './regioes';
+import { logradouro } from './endereco';
 
 /**
  * Cria um testador de busca textual por nome, bairro, rua ou prontuário (sem acentos) e por CPF ou telefone.
@@ -12,7 +13,7 @@ export function criarBusca(termoBruto: string): (v: Visita) => boolean {
   if (!termo) return () => true;
   const digitos = /^[\d.\-\s()]+$/.test(termoBruto.trim()) ? somenteDigitos(termoBruto) : '';
   return (v) =>
-    normalizarBairro(`${v.nome} | ${v.bairro} | ${v.rua} | ${v.prontuario ?? ''}`).includes(termo) ||
+    normalizarBairro(`${v.nome} | ${v.bairro} | ${logradouro(v)} | ${v.prontuario ?? ''}`).includes(termo) ||
     (digitos.length > 0 && (v.cpf.includes(digitos) || (v.telefones ?? []).some((t) => t.numero.includes(digitos))));
 }
 

@@ -12,6 +12,7 @@ import { descreverTelefones } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
 import { digitado } from '../utils/texto';
 import { Modal } from './Modal';
+import { logradouro } from '../utils/endereco';
 
 interface Props {
   visita: VisitaPriorizada;
@@ -156,7 +157,7 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
             <div>
               <dt>Endereço</dt>
               <dd>
-                {visita.rua}, {visita.numero}
+                {logradouro(visita)}, {visita.numero}
                 {visita.complemento && ` - ${visita.complemento}`} · {visita.bairro}
               </dd>
             </div>

@@ -109,6 +109,9 @@ export interface Visita {
   codigoFamiliar: string;
   /** Até MAX_TELEFONES telefones de contato. */
   telefones: Telefone[];
+  /** Tipo do logradouro (RUA, AVENIDA...); '' nas solicitações antigas, em que ele pode estar junto com `rua`. */
+  tipoLogradouro: string;
+  /** Nome do logradouro, sem o tipo. */
   rua: string;
   numero: string;
   complemento: string;

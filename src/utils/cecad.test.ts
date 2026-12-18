@@ -113,7 +113,8 @@ describe('Base do CECAD a partir das planilhas', () => {
     const [f1, f2] = base.familias;
     expect(f1).toEqual<FamiliaCecad>({
       codigoFamiliar: '00123456789',
-      rua: 'RUA DAS HORTENSIAS',
+      tipoLogradouro: 'RUA',
+      rua: 'DAS HORTENSIAS',
       numero: '210',
       complemento: 'CASA 2, FUNDOS',
       bairro: 'PARQUE DAS FLORES',
@@ -129,7 +130,7 @@ describe('Base do CECAD a partir das planilhas', () => {
       temPcd: true,
       nascimentoMaisVelho: '1958-06-15',
     });
-    expect(f2).toMatchObject({ rua: 'ESTRADA DA LAGOA', numero: 'SN', cep: '35700000', telefones: [], rural: true, temPcd: false });
+    expect(f2).toMatchObject({ tipoLogradouro: 'ESTRADA', rua: 'DA LAGOA', numero: 'SN', cep: '35700000', telefones: [], rural: true, temPcd: false });
   });
 
   it('PESSOA.xlsx + FAMILIA.xlsx dá o mesmo resultado; só PESSOA.xlsx avisa quem ficou sem família', async () => {
@@ -158,7 +159,8 @@ describe('Base do CECAD a partir das planilhas', () => {
 describe('Base do CECAD no servidor e no formulário', () => {
   const familia: FamiliaCecad = {
     codigoFamiliar: '00123456789',
-    rua: 'RUA A',
+    tipoLogradouro: 'RUA',
+    rua: 'A',
     numero: '1',
     complemento: '',
     bairro: 'CENTRO',
@@ -195,5 +197,18 @@ describe('Base do CECAD no servidor e no formulário', () => {
     // Data de atualização no futuro (relógio errado) fica de fora.
     expect(preencherComCecad(pessoa, { ...familia, ultimaAtualizacao: '2027-01-01' }, new Date(2026, 11, 16)).ultimaAtualizacao).toBe('');
     expect(mesReferencia('2026-07-31')).toBe('07/2026');
+  });
+
+  it('tipo de logradouro: separado na base nova; na base carregada antes, sai do começo do nome', () => {
+    const hoje = new Date(2026, 11, 16);
+    expect(preencherComCecad(pessoa, familia, hoje)).toMatchObject({ tipoLogradouro: 'RUA', rua: 'A' });
+    const { tipoLogradouro: _t, ...antiga } = familia;
+    expect(preencherComCecad(pessoa, { ...antiga, rua: 'TRAVESSA DAS FLORES' }, hoje)).toMatchObject({
+      tipoLogradouro: 'TRAVESSA',
+      rua: 'DAS FLORES',
+    });
+    // Base antiga enviada de novo ao servidor: fica com o tipo vazio.
+    const base = validarBaseCecad({ referencia: '', familias: [{ ...antiga, rua: 'RUA A' }], pessoas: [pessoa] });
+    expect(base.familias[0]).toMatchObject({ tipoLogradouro: '', rua: 'RUA A' });
   });
 });

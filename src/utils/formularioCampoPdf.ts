@@ -8,6 +8,7 @@ import { slugArquivo } from './exportarExcel';
 import { sugerirFormulario } from './formularioCampo';
 import { abrirAbaParaPdf, mostrarPdf } from './pdfComum';
 import { descreverTelefones, formatarTelefone } from './telefone';
+import { logradouro } from './endereco';
 
 type BibliotecaPdf = typeof import('pdf-lib');
 
@@ -163,7 +164,7 @@ export function montarPreenchimento(v: VisitaPriorizada, config: Configuracao): 
   const sugestao = sugerirFormulario(v, config.entrevistador);
   const r = config.entrevistador;
   const temEntrevistador = !!r.nome.trim();
-  const endereco = [[v.rua, v.numero].filter((p) => p.trim()).join(', '), v.bairro].filter((p) => p.trim()).join(' - ');
+  const endereco = [[logradouro(v), v.numero].filter((p) => p.trim()).join(', '), v.bairro].filter((p) => p.trim()).join(' - ');
 
   const campos: Preenchimento[] = [
     { tipo: 'texto', posicao: CAMPOS.nome, valor: v.nome },

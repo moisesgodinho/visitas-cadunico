@@ -7,6 +7,7 @@ import { descreverEncaminhamentos, descreverEntrevistador, descreverMotivosDomic
 import { Icone } from './Icone';
 import { LinkNorma } from './LinkNorma';
 import { Modal } from './Modal';
+import { logradouro } from '../utils/endereco';
 
 interface Props {
   visita: VisitaPriorizada;
@@ -126,7 +127,7 @@ export function RegistroVisita({ visita, config, onAvisar, onFechar }: Props) {
       onFechar={onFechar}
       subtitulo={
         <>
-          <strong>{visita.nome}</strong> · CPF {formatarCPF(visita.cpf)} · {visita.rua}, {visita.numero} · {visita.bairro}
+          <strong>{visita.nome}</strong> · CPF {formatarCPF(visita.cpf)} · {logradouro(visita)}, {visita.numero} · {visita.bairro}
         </>
       }
       rodape={

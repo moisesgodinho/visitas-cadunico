@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { completarCPF } from '../utils/cpf';
 import { adicionarDias, dateParaISO } from '../utils/date';
+import { separarTipoLogradouro } from '../utils/endereco';
 import { sugerirFormulario } from '../utils/formularioCampo';
 
 /** Dados fictícios para testes. As datas são relativas ao dia em que os mocks são carregados. */
@@ -131,7 +132,8 @@ export function criarVisitasExemplo(hoje: Date = new Date()): Visita[] {
     tipoCadastro: s.motivo === 'INCLUSAO' ? 'NOVO' : 'ATUALIZACAO',
     codigoFamiliar: '',
     telefones: (s.telefones ?? []).map((t) => ({ numero: t.replace('*', ''), recado: t.endsWith('*') })),
-    rua: s.rua,
+    // Tipo e nome separados, como vêm da base do CECAD.
+    ...separarTipoLogradouro(s.rua),
     numero: s.numero,
     complemento: s.complemento ?? '',
     bairro: s.bairro,

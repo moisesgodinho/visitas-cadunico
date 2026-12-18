@@ -8,6 +8,7 @@ import { ordenarRoteiro } from '../utils/roteiro';
 import { BadgePrioridade, BadgeBeneficio } from './Badges';
 import { Icone } from './Icone';
 import { Modal } from './Modal';
+import { logradouro } from '../utils/endereco';
 
 type Formato = 'xlsx' | 'pdf';
 const NOME_FORMATO: Record<Formato, string> = { xlsx: 'Planilha', pdf: 'PDF' };
@@ -103,7 +104,7 @@ export function SugestaoRegiao({ origem, fila, onExportar, onGerarPdf, onFechar 
             <span className="texto-suave">CPF {formatarCPF(v.cpf)}</span>
           </div>
           <div className="sugestao-linha2">
-            {v.rua}, {v.numero}
+            {logradouro(v)}, {v.numero}
             {v.complemento && ` - ${v.complemento}`} · <strong>{v.bairro}</strong>
             {v.referencia && <span className="texto-suave"> · Ref.: {v.referencia}</span>}
           </div>

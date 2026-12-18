@@ -29,6 +29,7 @@ import { abrirAbaParaPdf, gerarPdfRoteiro, mostrarPdf } from './utils/exportarPd
 import { abrirFormulariosCampo } from './utils/formularioCampoPdf';
 import { ordenarRoteiro } from './utils/roteiro';
 import { priorizarFila } from './utils/score';
+import { logradouro } from './utils/endereco';
 
 type Aba = 'fila' | 'rota' | 'visitados' | 'regioes' | 'normas' | 'config' | 'admin';
 
@@ -627,7 +628,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
             )}
             <div>
               Endereço:{' '}
-              {[excluindo.rua && `${excluindo.rua}${excluindo.numero ? `, ${excluindo.numero}` : ''}`, excluindo.bairro]
+              {[excluindo.rua && `${logradouro(excluindo)}${excluindo.numero ? `, ${excluindo.numero}` : ''}`, excluindo.bairro]
                 .filter(Boolean)
                 .join(' – ')}
             </div>

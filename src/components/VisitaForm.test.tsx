@@ -83,10 +83,15 @@ describe('VisitaForm com a base do CECAD', () => {
     expect(campo(/Código familiar/).value).toBe('00012345678');
     expect(campo(/^CEP/).value).toBe('30110-000');
     expect(campo(/Última atualização cadastral/).value).toBe('20/08/2025');
+    // Base carregada antes do campo de tipo: o tipo vem separado do começo do nome.
+    expect(campo(/Tipo de logradouro/).value).toBe('RUA');
+    expect(campo(/Nome da rua/).value).toBe('DAS PALMEIRAS');
     expect(screen.getByRole('status').textContent).toMatch(/Dados preenchidos com a base do CECAD/);
 
     await usuario.type(campo(/^CPF/), '{backspace}');
     expect(campo(/Nome completo/).value).toBe('');
+    expect(campo(/Tipo de logradouro/).value).toBe('');
+    expect(campo(/Nome da rua/).value).toBe('');
     expect(campo(/Código familiar/).value).toBe('');
     expect(campo(/Última atualização cadastral/).value).toBe('');
   });
@@ -125,6 +130,26 @@ describe('VisitaForm com a base do CECAD', () => {
     api.mockResolvedValueOnce({ situacao: null, pessoa: null, familia: null });
     await usuario.click(botao);
     expect(await screen.findByText(/Nenhuma base do CECAD carregada/)).toBeTruthy();
+  });
+});
+
+describe('VisitaForm: tipo de logradouro', () => {
+  it('vem preenchido pela base do CECAD', async () => {
+    const usuario = userEvent.setup();
+    api.mockResolvedValue({ ...encontrada('38172645007'), familia: { ...FAMILIA, tipoLogradouro: 'AVENIDA', rua: 'DOUTOR BRASIL' } });
+    abrir('novo');
+    await usuario.type(campo(/^CPF/), '38172645007');
+    await waitFor(() => expect(campo(/Tipo de logradouro/).value).toBe('AVENIDA'));
+    expect(campo(/Nome da rua/).value).toBe('DOUTOR BRASIL');
+  });
+
+  it('solicitação antiga, com o tipo junto do nome: abre separada e grava separada', async () => {
+    const usuario = userEvent.setup();
+    const onSalvar = abrir('editar', { ...EXEMPLO, tipoLogradouro: '', rua: 'Av. Sete de Setembro' });
+    expect(campo(/Tipo de logradouro/).value).toBe('AVENIDA');
+    expect(campo(/Nome da rua/).value).toBe('SETE DE SETEMBRO');
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ tipoLogradouro: 'AVENIDA', rua: 'SETE DE SETEMBRO' }));
   });
 });
 

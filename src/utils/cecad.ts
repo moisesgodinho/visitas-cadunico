@@ -2,6 +2,7 @@ import type { CondicaoPrioritaria, Telefone } from '../types';
 import { MAX_TELEFONES } from '../types';
 import { validarCPF } from './cpf';
 import { brParaISO, dateParaISO } from './date';
+import { LIMITE_TIPO_LOGRADOURO, separarTipoLogradouro } from './endereco';
 import { maiusculoSemAcento } from './texto';
 import type { ValorCelula } from './leitorXlsx';
 import { ErroPlanilha, linhasXlsx } from './leitorXlsx';
@@ -16,6 +17,9 @@ import { ErroPlanilha, linhasXlsx } from './leitorXlsx';
 export interface FamiliaCecad {
   /** 11 dígitos. */
   codigoFamiliar: string;
+  /** RUA, AVENIDA... Ausente nas bases carregadas antes deste campo existir, em que o tipo veio junto com `rua`. */
+  tipoLogradouro?: string;
+  /** Título e nome do logradouro ("DOUTOR JOSE ALVES"). */
   rua: string;
   numero: string;
   complemento: string;
@@ -154,11 +158,8 @@ export class MontagemCecad {
     ].filter((t): t is Telefone => t !== null);
     this.familias.set(codigo, {
       codigoFamiliar: codigo,
-      rua: limpar(
-        [ler('d', 'nom_tip_logradouro_fam'), ler('d', 'nom_titulo_logradouro_fam'), ler('d', 'nom_logradouro_fam')]
-          .map(texto)
-          .join(' '),
-      ),
+      tipoLogradouro: limpar(texto(ler('d', 'nom_tip_logradouro_fam'))),
+      rua: limpar([ler('d', 'nom_titulo_logradouro_fam'), ler('d', 'nom_logradouro_fam')].map(texto).join(' ')),
       numero: texto(ler('d', 'num_logradouro_fam')),
       complemento: [ler('d', 'des_complemento_fam'), ler('d', 'des_complemento_adic_fam')]
         .map(texto)
@@ -242,6 +243,7 @@ const ehDataOuVazio = (x: unknown) => x === '' || (typeof x === 'string' && DATA
 /** Confere uma família recebida; retorna o campo inválido ou null. */
 function campoInvalidoFamilia(f: Record<string, unknown>): string | null {
   if (typeof f.codigoFamiliar !== 'string' || !/^\d{11}$/.test(f.codigoFamiliar)) return 'codigoFamiliar';
+  if (f.tipoLogradouro !== undefined && !ehTextoAte(f.tipoLogradouro, LIMITE_TIPO_LOGRADOURO)) return 'tipoLogradouro';
   for (const [campo, max] of [
     ['rua', 300],
     ['numero', 30],
@@ -291,6 +293,7 @@ export function validarBaseCecad(corpo: unknown): BaseCecad {
     const x = f as unknown as FamiliaCecad;
     return {
       codigoFamiliar: x.codigoFamiliar,
+      tipoLogradouro: x.tipoLogradouro ?? '',
       rua: x.rua,
       numero: x.numero,
       complemento: x.complemento,
@@ -330,6 +333,7 @@ export interface PreenchimentoCecad {
   nome: string;
   codigoFamiliar: string;
   telefones: Telefone[];
+  tipoLogradouro: string;
   rua: string;
   numero: string;
   complemento: string;
@@ -356,11 +360,16 @@ export function preencherComCecad(pessoa: PessoaCecad, familia: FamiliaCecad | n
   if (familia?.rural) condicoes.push('ZONA_RURAL');
   const ultima = familia?.ultimaAtualizacao ?? '';
   const texto = (valor: string | undefined) => maiusculoSemAcento(valor ?? '');
+  // Base carregada antes do campo de tipo existir: o tipo está no começo do nome ("RUA DAS FLORES").
+  const endereco = familia?.tipoLogradouro
+    ? { tipoLogradouro: familia.tipoLogradouro, rua: familia.rua }
+    : separarTipoLogradouro(familia?.rua ?? '');
   return {
     nome: texto(pessoa.nome),
     codigoFamiliar: pessoa.codigoFamiliar,
     telefones: familia?.telefones ?? [],
-    rua: texto(familia?.rua),
+    tipoLogradouro: texto(endereco.tipoLogradouro),
+    rua: texto(endereco.rua),
     numero: texto(familia?.numero),
     complemento: texto(familia?.complemento),
     bairro: texto(familia?.bairro),

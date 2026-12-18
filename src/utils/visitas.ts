@@ -2,6 +2,7 @@ import { LABEL_MOTIVO_INSUCESSO, LABEL_TIPO_CADASTRO } from '../constants';
 import { LIMITE_OBSERVACOES } from '../types';
 import type { RegularizacaoDados, StatusVisita, TentativaDados, TentativaSemSucesso, Visita } from '../types';
 import { dateParaISO } from './date';
+import { LIMITE_TIPO_LOGRADOURO } from './endereco';
 import { limparFormulario } from './formularioCampo';
 
 /**
@@ -39,14 +40,23 @@ function soDigitos(valor: unknown, tamanho: number): string {
   return d.length === tamanho ? d : '';
 }
 
-type CamposNovos = 'telefones' | 'prontuario' | 'tipoCadastro' | 'codigoFamiliar' | 'cep' | 'ultimaAtualizacao' | 'dispensa' | 'observacoes';
+type CamposNovos =
+  | 'telefones'
+  | 'prontuario'
+  | 'tipoCadastro'
+  | 'codigoFamiliar'
+  | 'cep'
+  | 'ultimaAtualizacao'
+  | 'dispensa'
+  | 'observacoes'
+  | 'tipoLogradouro';
 type VisitaArmazenada = Omit<Visita, CamposNovos> & Partial<Pick<Visita, CamposNovos>> & { visitadoEm?: string };
 
 /**
  * Ajusta dados gravados por versões anteriores: visitas marcadas como Visitado pelo
  * antigo seletor de situação (campo visitadoEm) ganham um registro com os textos vazios;
  * solicitações gravadas antes dos campos de telefones, prontuário, tipo de cadastro, código familiar, CEP, última
- * atualização, dispensa e observações ficam com eles vazios.
+ * atualização, dispensa, observações e tipo de logradouro ficam com eles vazios.
  */
 export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
   return lista.map(({ visitadoEm, ...armazenada }) => {
@@ -60,6 +70,8 @@ export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
       ultimaAtualizacao: armazenada.ultimaAtualizacao ?? '',
       dispensa: armazenada.dispensa ?? '',
       observacoes: typeof armazenada.observacoes === 'string' ? armazenada.observacoes.slice(0, LIMITE_OBSERVACOES) : '',
+      tipoLogradouro:
+        typeof armazenada.tipoLogradouro === 'string' ? armazenada.tipoLogradouro.slice(0, LIMITE_TIPO_LOGRADOURO) : '',
     };
     if (v.status !== 'VISITADO' || v.regularizacao) return v;
     const quando = visitadoEm ?? v.atualizadoEm;

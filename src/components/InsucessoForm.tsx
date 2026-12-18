@@ -1,3 +1,4 @@
+import { logradouro } from '../utils/endereco';
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -166,7 +167,7 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
             <div>
               <dt>Endereço</dt>
               <dd>
-                {visita.rua}, {visita.numero}
+                {logradouro(visita)}, {visita.numero}
                 {visita.complemento && ` - ${visita.complemento}`} · {visita.bairro}
               </dd>
             </div>
