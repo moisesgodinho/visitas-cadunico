@@ -1,4 +1,5 @@
 import type { Entrevistador, Regiao, Visita, VisitaDados } from '../types';
+import type { FamiliaCecad, PessoaCecad } from '../utils/cecad';
 
 /** Tipos trocados entre o navegador e o servidor (API em /api). */
 
@@ -91,6 +92,24 @@ export interface InfoServidor {
   enderecos: string[];
   backupsAutomaticos: { nome: string; tamanho: number; criadoEm: string }[];
   pastaDados: string;
+}
+
+/** Base do CECAD guardada no servidor (null se nenhuma foi carregada). */
+export interface SituacaoCecad {
+  /** Data de referência da extração (AAAA-MM-DD) ou ''. */
+  referencia: string;
+  carregadaEm: string;
+  carregadaPor: string;
+  familias: number;
+  pessoas: number;
+}
+
+/** Consulta de um CPF na base do CECAD. */
+export interface ConsultaCecad {
+  /** null: nenhuma base carregada. */
+  situacao: SituacaoCecad | null;
+  pessoa: PessoaCecad | null;
+  familia: FamiliaCecad | null;
 }
 
 /** Corpo das respostas de erro. */

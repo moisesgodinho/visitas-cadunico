@@ -18,6 +18,8 @@ export class ErroHttp extends Error {
 
 export const LIMITE_CORPO = 1024 * 1024;
 export const LIMITE_CORPO_BACKUP = 25 * 1024 * 1024;
+/** Base do CECAD: cerca de 400 bytes por família e 100 por pessoa (100 mil pessoas ≈ 25 MB). */
+export const LIMITE_CORPO_CECAD = 100 * 1024 * 1024;
 
 /** Lê o corpo JSON da requisição, recusando corpos grandes ou de outro tipo. */
 export async function lerJson(req: IncomingMessage, limite = LIMITE_CORPO): Promise<unknown> {

@@ -149,6 +149,18 @@ describe('Telefones e prontuário', () => {
     expect(v.prontuario).toBe('');
   });
 
+  it('código familiar e CEP: vazios em dados antigos; valores fora do formato são descartados', () => {
+    const { codigoFamiliar: _c, cep: _e, ...antiga } = criarVisitasExemplo()[0];
+    const [semCampos] = normalizarVisitas([antiga]);
+    expect([semCampos.codigoFamiliar, semCampos.cep]).toEqual(['', '']);
+    const [ok, ruim] = normalizarVisitas([
+      { ...antiga, codigoFamiliar: '00123456789', cep: '01234-567' },
+      { ...antiga, codigoFamiliar: '123', cep: 'abc' },
+    ]);
+    expect([ok.codigoFamiliar, ok.cep]).toEqual(['00123456789', '01234567']);
+    expect([ruim.codigoFamiliar, ruim.cep]).toEqual(['', '']);
+  });
+
   it('a busca encontra por telefone e por prontuário', () => {
     const v = criarVisitasExemplo()[0];
     expect(criarBusca('(31) 98812')(v)).toBe(true);

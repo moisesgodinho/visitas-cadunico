@@ -9,15 +9,25 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - Cadastro de solicitações começando pelo CPF, com máscara/validação (dígitos verificadores). Se o CPF já existir, o
   formulário sugere **Editar solicitação** (pendente ou em rota, que não podem ser duplicadas) ou **Voltar para a fila**
   (visita já realizada).
-- Campos opcionais de **Nº do prontuário**, até **2 telefones** (com marcação "de recado", só para contato durante a
-  visita), **última atualização cadastral** e **situação de dispensa da entrevista em domicílio** (IN SAGICAD nº 20/2026).
-  O formulário avisa quando a situação dispensa a visita, quando o motivo é BPC (Portaria MDS nº 1.199/2026: entrevista em
-  domicílio não exigida até 01/07/2027) e quando a condição Zona Rural / Difícil Acesso pode ser hipótese de dispensa.
+- Campos opcionais de **Nº do prontuário**, **código familiar**, **CEP**, até **2 telefones** (com marcação "de
+  recado", só para contato durante a visita), **última atualização cadastral** e **situação de dispensa da entrevista
+  em domicílio** (IN SAGICAD nº 20/2026). O formulário avisa quando a situação dispensa a visita, quando o motivo é
+  BPC (Portaria MDS nº 1.199/2026: entrevista em domicílio não exigida até 01/07/2027) e quando a condição Zona Rural /
+  Difícil Acesso pode ser hipótese de dispensa.
 - Pontuação automática e classificação **ALTA (≥ 80) / MÉDIA (45–79) / BAIXA (< 45)**, com a lista ordenada por prioridade.
   A pontuação soma benefício, motivo, condições, **1 ponto por dia de espera** e **1 ponto por mês sem atualização
   cadastral** (até 48), seguindo a priorização de cadastros desatualizados do Anexo I.
   Cada situação tem a sua aba no menu lateral (com contador): **Fila de Visitas** (Pendentes), **Em Rota** e **Visitados**.
   Passe o mouse sobre o selo de prioridade para ver o detalhamento dos pontos.
+- **Base do CECAD** (aba Administração): o administrador carrega as planilhas extraídas do CECAD (`TUDO.xlsx`, ou
+  `PESSOA.xlsx` com `FAMILIA.xlsx`, escolhidas juntas). Numa solicitação nova, ao digitar um CPF que está na base, o
+  formulário preenche os campos ainda vazios: nome da pessoa (do RF ou de outro membro), código familiar, telefones
+  (o tipo "recado" vem marcado), endereço com CEP e ponto de referência, última atualização cadastral, Bolsa Família e
+  as condições Pessoa Idosa (alguém da família com 60 anos ou mais), PcD (alguém da família com deficiência) e Zona
+  Rural. Se o CPF for trocado, o que veio da base e não foi alterado é desfeito. As planilhas são lidas no navegador:
+  para o servidor vão só nome, CPF e código familiar das pessoas com CPF e, das famílias delas, os dados usados no
+  preenchimento. Carregar de novo substitui a base inteira (faça a cada nova extração). A base não entra no backup
+  `.json`, mas fica nas cópias diárias do banco.
 - Configuração de regiões (agrupamento de bairros) com atalho para vincular bairros ainda sem região.
 - **Sugerir na Região**: lista as pendências da mesma região (mesmo bairro primeiro) para montar o roteiro.
 - Exportação `.xlsx` pronta para impressão (A4 paisagem, cabeçalho repetido, numeração de páginas):
@@ -29,9 +39,9 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   navegador bloquear).
 - **Formulário de Campo impresso**: o próprio modelo oficial do Anexo II (páginas 15 e 16 do PDF de anexos da
   IN SAGICAD/MDS nº 23/2026, guardadas em `src/assets/anexo-ii-formulario-campo.pdf`), uma folha frente e verso por
-  família, com o item 1 (família, endereço e telefones), o item 2 marcado pelo motivo da solicitação e o item 7 com o
-  entrevistador padrão escritos por cima; código familiar, CEP, município e os itens 3 a 6 ficam para preencher à
-  mão. Os espaçamentos irregulares do modelo foram igualados (todas as linhas do item 1 com a mesma altura e a mesma
+  família, com o item 1 (família, código familiar, endereço, CEP e telefones), o item 2 marcado pelo motivo da
+  solicitação e o item 7 com o entrevistador padrão escritos por cima; município e os itens 3 a 6 ficam para preencher
+  à mão. Os espaçamentos irregulares do modelo foram igualados (todas as linhas do item 1 com a mesma altura e a mesma
   distância entre os itens do 3); o resto do desenho é o do MDS. Se o MDS publicar outra versão, troque o arquivo e
   confira as medidas em `src/utils/formularioCampoPdf.ts`. Pode ser impresso pelo ícone de impressora de cada
   família, pelo botão **Formulários de Campo (PDF)** da aba *Em Rota* ou junto com o PDF do roteiro
@@ -73,7 +83,7 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   próprio entrevistador padrão. *Administrador(a)*: tudo isso e também contas, regiões, configurações gerais e backups.
 - **Aba Administração** (só administrador): criar contas, gerar nova senha provisória, mudar o perfil,
   desativar/reativar (quem é desativado sai na hora); endereço do sistema na rede e atalho `.url` para a área de
-  trabalho; backups; registro de atividades (quem entrou, cadastrou, regularizou, excluiu etc.).
+  trabalho; base do CECAD; backups; registro de atividades (quem entrou, cadastrou, regularizou, excluiu etc.).
 - **Trabalho simultâneo.** Cada tela busca as alterações dos colegas a cada 15 segundos e sempre que a janela volta ao
   foco. Se duas pessoas alteram a mesma solicitação, a segunda recebe o aviso "foi alterada por Fulano", a tela é
   atualizada e nada é sobrescrito sem ela ver.

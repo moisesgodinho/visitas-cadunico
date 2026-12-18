@@ -17,6 +17,8 @@ function visita(parcial: Partial<Visita>): Visita {
     cpf: '52998224725',
     telefones: [],
     prontuario: '',
+    codigoFamiliar: '',
+    cep: '',
     ultimaAtualizacao: '',
     dispensa: '',
     rua: 'Rua A',

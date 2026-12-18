@@ -4,6 +4,7 @@ import type { InfoServidor } from '../src/api/tipos';
 import { CABECALHO_API } from '../src/api/tipos';
 import { listarBackups } from './backupAutomatico';
 import type { Banco } from './banco';
+import { carregarCecad, consultarCecad, lerSituacaoCecad, removerCecad } from './cecad';
 import {
   atualizarVisitas,
   criarVisita,
@@ -24,6 +25,7 @@ import {
   lerCookies,
   lerJson,
   LIMITE_CORPO_BACKUP,
+  LIMITE_CORPO_CECAD,
   montarCookie,
   semConteudo,
   servirSite,
@@ -158,6 +160,17 @@ export function criarApp(op: OpcoesApp) {
     enviarJson(res, 200, salvarConfig(db, usuario, (await lerJson(req)) as Record<string, unknown>));
   });
   rota('GET', '/api/config', 'logado', ({ res }) => enviarJson(res, 200, lerConfig(db)));
+
+  // ---------- Base do CECAD (pré-preenchimento pelo CPF) ----------
+  rota('GET', '/api/cecad', 'logado', ({ res }) => enviarJson(res, 200, lerSituacaoCecad(db)));
+  rota('GET', '/api/cecad/(\\d{11})', 'logado', ({ res, params }) => enviarJson(res, 200, consultarCecad(db, params[0])));
+  rota('PUT', '/api/cecad', 'admin', async ({ req, res, usuario }) => {
+    enviarJson(res, 200, carregarCecad(db, usuario, await lerJson(req, LIMITE_CORPO_CECAD)));
+  });
+  rota('DELETE', '/api/cecad', 'admin', ({ res, usuario }) => {
+    removerCecad(db, usuario);
+    semConteudo(res);
+  });
 
   // ---------- Administração ----------
   rota('GET', '/api/usuarios', 'admin', ({ res }) => enviarJson(res, 200, listarUsuarios(db)));

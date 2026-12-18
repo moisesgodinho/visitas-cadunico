@@ -95,6 +95,8 @@ export interface Visita {
   cpf: string;
   /** Número do prontuário da família no CRAS (opcional, texto livre). */
   prontuario: string;
+  /** Código familiar no Cadastro Único: 11 dígitos ou '' (item 1.3 do Formulário de Campo). */
+  codigoFamiliar: string;
   /** Até MAX_TELEFONES telefones de contato. */
   telefones: Telefone[];
   rua: string;
@@ -102,6 +104,8 @@ export interface Visita {
   complemento: string;
   bairro: string;
   referencia: string;
+  /** 8 dígitos ou '' (item 1.6 do Formulário de Campo). */
+  cep: string;
   motivo: MotivoVisita;
   condicoes: CondicaoPrioritaria[];
   beneficio: string;

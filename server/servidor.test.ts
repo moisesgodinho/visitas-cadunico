@@ -215,4 +215,58 @@ describe('Servidor: solicitações compartilhadas', () => {
     const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string }[];
     expect(atividades.map((x) => x.acao)).toEqual(expect.arrayContaining(['Importou backup', 'Cadastrou solicitação', 'Entrou no sistema']));
   });
+
+  it('base do CECAD: só o admin carrega; o técnico consulta CPF a CPF; fora do backup', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const familia = {
+      codigoFamiliar: '00123456789',
+      rua: 'RUA DAS FLORES',
+      numero: '120',
+      complemento: 'CASA 2',
+      bairro: 'CENTRO',
+      referencia: '',
+      cep: '01234567',
+      telefones: [{ numero: '31999998888', recado: false }],
+      ultimaAtualizacao: '2024-05-10',
+      bolsaFamilia: true,
+      rural: false,
+      temPcd: true,
+      nascimentoMaisVelho: '1950-03-01',
+    };
+    const dadosBase = {
+      referencia: '2026-07-31',
+      familias: [familia],
+      pessoas: [{ cpf: '11144477735', nome: 'MARIA DA BASE', codigoFamiliar: '00123456789' }],
+    };
+
+    expect((await a.req('GET', '/api/cecad')).corpo).toBeNull();
+    expect((await a.req('GET', '/api/cecad/11144477735')).corpo).toEqual({ situacao: null, pessoa: null, familia: null });
+    expect((await a.req('PUT', '/api/cecad', dadosBase)).status).toBe(403);
+    const invalida = await admin.req('PUT', '/api/cecad', { ...dadosBase, pessoas: [{ ...dadosBase.pessoas[0], cpf: '11144477700' }] });
+    expect(invalida.status).toBe(400);
+
+    const carregada = await admin.req('PUT', '/api/cecad', { ...dadosBase, familias: [{ ...familia, extra: 'não guardar' }] });
+    expect(carregada.status).toBe(200);
+    expect(carregada.corpo).toMatchObject({ referencia: '2026-07-31', familias: 1, pessoas: 1, carregadaPor: 'Admin Teste' });
+
+    const achou = (await a.req('GET', '/api/cecad/11144477735')).corpo;
+    expect(achou.pessoa).toEqual(dadosBase.pessoas[0]);
+    expect(achou.familia).toEqual(familia);
+    const naoAchou = (await a.req('GET', '/api/cecad/52998224725')).corpo;
+    expect(naoAchou.pessoa).toBeNull();
+    expect(naoAchou.situacao.pessoas).toBe(1);
+
+    const backup = await (await fetch(base + '/api/backup', { headers: { cookie: admin.cookie } })).text();
+    expect(backup).not.toContain('MARIA DA BASE');
+
+    expect((await a.req('DELETE', '/api/cecad')).status).toBe(403);
+    expect((await admin.req('DELETE', '/api/cecad')).status).toBe(204);
+    expect((await a.req('GET', '/api/cecad/11144477735')).corpo.situacao).toBeNull();
+    const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string; detalhe: string }[];
+    expect(atividades.find((x) => x.acao === 'Carregou a base do CECAD')?.detalhe).toBe(
+      '1 pessoa(s), 1 família(s), referência 31/07/2026',
+    );
+    expect(atividades.map((x) => x.acao)).toContain('Removeu a base do CECAD');
+  });
 });

@@ -1,0 +1,87 @@
+import type { ConsultaCecad, SituacaoCecad } from '../src/api/tipos';
+import type { FamiliaCecad } from '../src/utils/cecad';
+import { ErroBaseCecad, validarBaseCecad } from '../src/utils/cecad';
+import { isoParaBR } from '../src/utils/date';
+import type { Banco } from './banco';
+import { transacao } from './banco';
+import { ErroHttp } from './http';
+import type { LinhaUsuario } from './usuarios';
+import { registrarAtividade } from './usuarios';
+
+/**
+ * Base do CECAD para pré-preencher solicitações pelo CPF. Fica no banco do servidor (dentro da rede do
+ * Cadastro Único) e só é consultada CPF a CPF: a lista inteira não é entregue a ninguém. Não entra no backup em
+ * arquivo (pode ser carregada de novo a partir do CECAD a qualquer momento).
+ */
+
+interface LinhaSituacao {
+  referencia: string;
+  carregada_em: string;
+  carregada_por: string;
+  familias: number;
+  pessoas: number;
+}
+
+export function lerSituacaoCecad(db: Banco): SituacaoCecad | null {
+  const l = db.prepare('SELECT * FROM cecad_situacao WHERE id = 1').get() as LinhaSituacao | undefined;
+  if (!l) return null;
+  return {
+    referencia: l.referencia,
+    carregadaEm: l.carregada_em,
+    carregadaPor: l.carregada_por,
+    familias: l.familias,
+    pessoas: l.pessoas,
+  };
+}
+
+/** Substitui a base inteira pela enviada. */
+export function carregarCecad(db: Banco, autor: LinhaUsuario, corpo: unknown): SituacaoCecad {
+  let base;
+  try {
+    base = validarBaseCecad(corpo);
+  } catch (e) {
+    if (e instanceof ErroBaseCecad) throw new ErroHttp(400, e.message);
+    throw e;
+  }
+  return transacao(db, () => {
+    db.exec('DELETE FROM cecad_pessoas; DELETE FROM cecad_familias; DELETE FROM cecad_situacao;');
+    const familia = db.prepare('INSERT OR REPLACE INTO cecad_familias (codigo, dados) VALUES (?, ?)');
+    for (const f of base.familias) familia.run(f.codigoFamiliar, JSON.stringify(f));
+    const pessoa = db.prepare('INSERT OR REPLACE INTO cecad_pessoas (cpf, nome, codigo_familiar) VALUES (?, ?, ?)');
+    for (const p of base.pessoas) pessoa.run(p.cpf, p.nome, p.codigoFamiliar);
+    const familias = (db.prepare('SELECT COUNT(*) AS n FROM cecad_familias').get() as { n: number }).n;
+    const pessoas = (db.prepare('SELECT COUNT(*) AS n FROM cecad_pessoas').get() as { n: number }).n;
+    db.prepare(
+      'INSERT INTO cecad_situacao (id, referencia, carregada_em, carregada_por, familias, pessoas) VALUES (1, ?, ?, ?, ?, ?)',
+    ).run(base.referencia, new Date().toISOString(), autor.nome, familias, pessoas);
+    const ref = base.referencia ? `, referência ${isoParaBR(base.referencia)}` : '';
+    registrarAtividade(db, autor, 'Carregou a base do CECAD', `${pessoas.toLocaleString('pt-BR')} pessoa(s), ${familias.toLocaleString('pt-BR')} família(s)${ref}`);
+    return lerSituacaoCecad(db)!;
+  });
+}
+
+export function removerCecad(db: Banco, autor: LinhaUsuario) {
+  transacao(db, () => {
+    const havia = lerSituacaoCecad(db) !== null;
+    db.exec('DELETE FROM cecad_pessoas; DELETE FROM cecad_familias; DELETE FROM cecad_situacao;');
+    if (havia) registrarAtividade(db, autor, 'Removeu a base do CECAD');
+  });
+}
+
+export function consultarCecad(db: Banco, cpf: string): ConsultaCecad {
+  const situacao = lerSituacaoCecad(db);
+  const l = situacao
+    ? (db.prepare('SELECT cpf, nome, codigo_familiar FROM cecad_pessoas WHERE cpf = ?').get(cpf) as
+        | { cpf: string; nome: string; codigo_familiar: string }
+        | undefined)
+    : undefined;
+  if (!l) return { situacao, pessoa: null, familia: null };
+  const f = db.prepare('SELECT dados FROM cecad_familias WHERE codigo = ?').get(l.codigo_familiar) as
+    | { dados: string }
+    | undefined;
+  return {
+    situacao,
+    pessoa: { cpf: l.cpf, nome: l.nome, codigoFamiliar: l.codigo_familiar },
+    familia: f ? (JSON.parse(f.dados) as FamiliaCecad) : null,
+  };
+}

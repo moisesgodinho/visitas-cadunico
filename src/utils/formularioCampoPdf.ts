@@ -1,6 +1,7 @@
 import type { PDFDocument, PDFEmbeddedPage, PDFFont, PDFPage } from 'pdf-lib';
 import urlModelo from '../assets/anexo-ii-formulario-campo.pdf?url';
 import type { Configuracao, MotivoCadastroDomicilio, VisitaPriorizada } from '../types';
+import { formatarCep } from './cep';
 import { formatarCPF } from './cpf';
 import { hojeISO } from './date';
 import { slugArquivo } from './exportarExcel';
@@ -119,8 +120,10 @@ function depoisDoRotulo(folha: Folha, fimRotulo: number, base: number, bordaCima
 const CAMPOS = {
   nome: depoisDoRotulo(0, 392.39, 722.14, 733.3, 714.34),
   cpf: depoisDoRotulo(0, 131.1, 703.18, 714.34, 699.1),
+  codigoFamiliar: depoisDoRotulo(0, 170.9, 687.94, 699.1, 683.14),
   endereco: depoisDoRotulo(0, 127.16, 671.86, 683.14, 667.9),
   complemento: depoisDoRotulo(0, 154.52, 656.62, 667.9, 652.66),
+  cep: depoisDoRotulo(0, 85.27, 641.38, 652.66, 637.3),
   telefone: depoisDoRotulo(0, 123.82, 611.38, 622.54, 607.78),
   // "2.5 [] OUTRO(S). QUAL(IS)?": sem borda logo acima; o limite de cima é o espaço livre abaixo do 2.4.
   outroMotivo: depoisDoRotulo(0, 190.1, 428.93, 443, 425.33),
@@ -164,8 +167,10 @@ export function montarPreenchimento(v: VisitaPriorizada, config: Configuracao): 
   const campos: Preenchimento[] = [
     { tipo: 'texto', posicao: CAMPOS.nome, valor: v.nome },
     { tipo: 'texto', posicao: CAMPOS.cpf, valor: v.cpf ? formatarCPF(v.cpf) : '' },
+    { tipo: 'texto', posicao: CAMPOS.codigoFamiliar, valor: v.codigoFamiliar ?? '' },
     { tipo: 'texto', posicao: CAMPOS.endereco, valor: endereco },
     { tipo: 'texto', posicao: CAMPOS.complemento, valor: v.complemento },
+    { tipo: 'texto', posicao: CAMPOS.cep, valor: v.cep ? formatarCep(v.cep) : '' },
     { tipo: 'texto', posicao: CAMPOS.telefone, valor: descreverTelefones(v.telefones) },
     ...sugestao.motivosDomicilio.map((m): CampoMarca => ({ tipo: 'marca', posicao: MARCAS_ITEM_2[m] })),
     { tipo: 'texto', posicao: CAMPOS.outroMotivo, valor: sugestao.outroMotivoDomicilio },

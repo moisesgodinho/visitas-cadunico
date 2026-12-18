@@ -67,6 +67,26 @@ const MIGRACOES: string[] = [
   );
   CREATE INDEX atividades_quando ON atividades(quando);
   `,
+  // Base do CECAD carregada pelo administrador, para pré-preencher solicitações pelo CPF (só o necessário).
+  `
+  CREATE TABLE cecad_familias (
+    codigo TEXT PRIMARY KEY,
+    dados TEXT NOT NULL
+  );
+  CREATE TABLE cecad_pessoas (
+    cpf TEXT PRIMARY KEY,
+    nome TEXT NOT NULL,
+    codigo_familiar TEXT NOT NULL
+  );
+  CREATE TABLE cecad_situacao (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    referencia TEXT NOT NULL,
+    carregada_em TEXT NOT NULL,
+    carregada_por TEXT NOT NULL,
+    familias INTEGER NOT NULL,
+    pessoas INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function abrirBanco(arquivo: string): Banco {

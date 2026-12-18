@@ -1,5 +1,7 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { api } from '../api/cliente';
+import type { ConsultaCecad } from '../api/tipos';
 import {
   BENEFICIOS_SUGERIDOS,
   CONDICOES,
@@ -19,6 +21,9 @@ import type {
   VisitaDados,
 } from '../types';
 import { MAX_TELEFONES } from '../types';
+import type { PreenchimentoCecad } from '../utils/cecad';
+import { mesReferencia, preencherComCecad } from '../utils/cecad';
+import { formatarCep } from '../utils/cep';
 import { formatarCPF, somenteDigitos, validarCPF } from '../utils/cpf';
 import { formatarTelefone, validarTelefone } from '../utils/telefone';
 import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
@@ -86,10 +91,27 @@ type Erros = Partial<
     | 'bairro'
     | 'motivo'
     | 'statusBeneficio'
-    | 'ultimaAtualizacao',
+    | 'ultimaAtualizacao'
+    | 'codigoFamiliar'
+    | 'cep',
     string
   >
 >;
+
+/** Resultado da consulta do CPF na base do CECAD, mostrado abaixo da identificação. */
+type AvisoCecad =
+  | { tipo: 'preenchido'; referencia: string; semEndereco: boolean }
+  | { tipo: 'nao-encontrado'; referencia: string }
+  | { tipo: 'erro' };
+
+/** O que a base do CECAD preencheu, para desfazer se o CPF for trocado. */
+interface PreenchimentoFeito {
+  cpf: string;
+  dados: PreenchimentoCecad;
+  condicoesIncluidas: CondicaoPrioritaria[];
+}
+
+const deReferencia = (iso: string) => (iso ? ` (referência ${mesReferencia(iso)})` : '');
 
 const OPCOES_DISPENSA = [{ value: '', label: 'Nenhuma' }, ...SITUACOES_DISPENSA];
 
@@ -99,6 +121,11 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [cpf, setCpf] = useState(formatarCPF(inicial?.cpf ?? ''));
   const [prontuario, setProntuario] = useState(inicial?.prontuario ?? '');
+  const [codigoFamiliar, setCodigoFamiliar] = useState(inicial?.codigoFamiliar ?? '');
+  const [cep, setCep] = useState(formatarCep(inicial?.cep ?? ''));
+  const [avisoCecad, setAvisoCecad] = useState<AvisoCecad | null>(null);
+  const cpfConsultado = useRef(inicial?.cpf ?? '');
+  const preenchido = useRef<PreenchimentoFeito | null>(null);
   // Sempre MAX_TELEFONES posições no formulário; só as preenchidas são gravadas.
   const [telefones, setTelefones] = useState(() =>
     Array.from({ length: MAX_TELEFONES }, (_, i) => {
@@ -185,6 +212,8 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
     if (!rua.trim()) e.rua = 'Informe a rua ou logradouro.';
     if (!numero.trim()) e.numero = 'Informe o número (ou S/N).';
     if (!bairro.trim()) e.bairro = 'Informe o bairro.';
+    if (somenteDigitos(cep) && somenteDigitos(cep).length !== 8) e.cep = 'CEP incompleto: são 8 números.';
+    if (codigoFamiliar && !/^\d{1,11}$/.test(codigoFamiliar)) e.codigoFamiliar = 'Use só números (até 11).';
     if (!motivo) e.motivo = 'Selecione o motivo da visita.';
     if (!statusBeneficio) e.statusBeneficio = 'Selecione o status do benefício.';
     if (ultimaAtualizacao) {
@@ -212,6 +241,8 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       nome: nome.trim().replace(/\s+/g, ' '),
       cpf: cpfDigitos,
       prontuario: prontuario.trim(),
+      // O código familiar tem 11 dígitos; quem digita costuma omitir os zeros à esquerda.
+      codigoFamiliar: codigoFamiliar ? codigoFamiliar.padStart(11, '0') : '',
       telefones: telefones
         .map((t) => ({ numero: somenteDigitos(t.numero), recado: t.recado }))
         .filter((t) => t.numero),
@@ -221,6 +252,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       // Usa a grafia cadastrada na região quando o bairro digitado corresponde a um existente.
       bairro: sugestoesBairro.find((b) => mesmoBairro(b, bairro)) ?? bairro.trim().replace(/\s+/g, ' '),
       referencia: referencia.trim(),
+      cep: somenteDigitos(cep),
       motivo: motivo as MotivoVisita,
       condicoes: CONDICOES.map((c) => c.value).filter((c) => condicoes.includes(c)),
       beneficio: statusBeneficio === 'SEM_BENEFICIO' ? '' : beneficio.trim(),
@@ -229,6 +261,87 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       dispensa,
       status,
     });
+  }
+
+  /** Tira do formulário o que a base do CECAD preencheu e ninguém alterou depois (o CPF foi trocado). */
+  function desfazerPreenchimento() {
+    const p = preenchido.current;
+    if (!p) return;
+    preenchido.current = null;
+    const d = p.dados;
+    const limpar = (valor: string) => (atual: string) => (valor && atual === valor ? '' : atual);
+    setNome(limpar(d.nome));
+    setCodigoFamiliar(limpar(d.codigoFamiliar));
+    setRua(limpar(d.rua));
+    setNumero(limpar(d.numero));
+    setComplemento(limpar(d.complemento));
+    setBairro(limpar(d.bairro));
+    setReferencia(limpar(d.referencia));
+    setCep(limpar(formatarCep(d.cep)));
+    setUltimaAtualizacao(limpar(d.ultimaAtualizacao ? isoParaBR(d.ultimaAtualizacao) : ''));
+    setBeneficio(limpar(d.beneficio));
+    setTelefones((atual) =>
+      atual.map((t, i) => {
+        const o = d.telefones[i];
+        return o && somenteDigitos(t.numero) === o.numero && t.recado === o.recado ? { numero: '', recado: false } : t;
+      }),
+    );
+    setCondicoes((atual) => atual.filter((c) => !p.condicoesIncluidas.includes(c)));
+  }
+
+  /** Preenche os campos ainda vazios com os dados da base do CECAD (o que já foi digitado não muda). */
+  async function consultarCecad(cpfBusca: string) {
+    let r: ConsultaCecad;
+    try {
+      r = await api<ConsultaCecad>('GET', `/api/cecad/${cpfBusca}`);
+    } catch {
+      if (cpfConsultado.current === cpfBusca) setAvisoCecad({ tipo: 'erro' });
+      return;
+    }
+    if (cpfConsultado.current !== cpfBusca || !r.situacao) return;
+    if (!r.pessoa) {
+      setAvisoCecad({ tipo: 'nao-encontrado', referencia: r.situacao.referencia });
+      return;
+    }
+    const d = preencherComCecad(r.pessoa, r.familia, new Date());
+    const encher = (valor: string) => (atual: string) => (atual.trim() ? atual : valor);
+    setNome(encher(d.nome));
+    setCodigoFamiliar(encher(d.codigoFamiliar));
+    setRua(encher(d.rua));
+    setNumero(encher(d.numero));
+    setComplemento(encher(d.complemento));
+    setBairro(encher(d.bairro));
+    setReferencia(encher(d.referencia));
+    setCep(encher(formatarCep(d.cep)));
+    setUltimaAtualizacao(encher(d.ultimaAtualizacao ? isoParaBR(d.ultimaAtualizacao) : ''));
+    if (statusBeneficio !== 'SEM_BENEFICIO') setBeneficio(encher(d.beneficio));
+    if (d.telefones.length > 0) {
+      setTelefones((atual) =>
+        atual.some((t) => somenteDigitos(t.numero))
+          ? atual
+          : atual.map((_, i) => {
+              const t = d.telefones[i];
+              return t ? { numero: formatarTelefone(t.numero), recado: t.recado } : { numero: '', recado: false };
+            }),
+      );
+    }
+    setCondicoes((atual) => [...atual, ...d.condicoes.filter((c) => !atual.includes(c))]);
+    preenchido.current = { cpf: cpfBusca, dados: d, condicoesIncluidas: d.condicoes.filter((c) => !condicoes.includes(c)) };
+    setAvisoCecad({ tipo: 'preenchido', referencia: r.situacao.referencia, semEndereco: !r.familia });
+  }
+
+  function mudarCpf(valor: string) {
+    const formatado = formatarCPF(valor);
+    setCpf(formatado);
+    const digitos = somenteDigitos(formatado);
+    if (digitos === cpfConsultado.current) return;
+    cpfConsultado.current = digitos;
+    if (preenchido.current && preenchido.current.cpf !== digitos) desfazerPreenchimento();
+    setAvisoCecad(null);
+    // Só no cadastro novo, e não para quem já tem solicitação (o aviso abaixo sugere abrir a existente).
+    if (modo === 'novo' && digitos.length === 11 && validarCPF(digitos) && !buscarPorCpf(visitas, digitos)) {
+      void consultarCecad(digitos);
+    }
   }
 
   function alterarTelefone(i: number, mudanca: Partial<(typeof telefones)[number]>) {
@@ -287,7 +400,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
                 inputMode="numeric"
                 placeholder="000.000.000-00"
                 value={cpf}
-                onChange={(e) => setCpf(formatarCPF(e.target.value))}
+                onChange={(e) => mudarCpf(e.target.value)}
                 maxLength={14}
                 autoFocus
               />
@@ -349,6 +462,23 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
               </button>
             </div>
           )}
+          {avisoCecad?.tipo === 'preenchido' && (
+            <div className="aviso-cecad" role="status">
+              <Icone nome="check" tamanho={20} />
+              <p>
+                Dados preenchidos com a <strong>base do CECAD</strong>
+                {deReferencia(avisoCecad.referencia)}. Confira com a família: o cadastro pode ter mudado depois da
+                extração.
+                {avisoCecad.semEndereco && ' A família desta pessoa não estava na planilha carregada: preencha o endereço.'}
+              </p>
+            </div>
+          )}
+          {avisoCecad?.tipo === 'nao-encontrado' && (
+            <p className="dica-cecad">CPF não encontrado na base do CECAD{deReferencia(avisoCecad.referencia)}.</p>
+          )}
+          {avisoCecad?.tipo === 'erro' && (
+            <p className="dica-cecad">Não foi possível consultar a base do CECAD agora: preencha os dados à mão.</p>
+          )}
           <div className="grade grade-contato">
             <label className="campo">
               <span>Nº do prontuário</span>
@@ -359,6 +489,18 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
                 maxLength={30}
                 autoComplete="off"
               />
+            </label>
+            <label className={classeCampo('codigoFamiliar')}>
+              <span>Código familiar</span>
+              <input
+                inputMode="numeric"
+                value={codigoFamiliar}
+                onChange={(e) => setCodigoFamiliar(somenteDigitos(e.target.value).slice(0, 11))}
+                placeholder="Opcional"
+                maxLength={11}
+                autoComplete="off"
+              />
+              {msgErro('codigoFamiliar')}
             </label>
             {telefones.map((t, i) => {
               const campo = `telefone${i}` as 'telefone0' | 'telefone1';
@@ -437,7 +579,18 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
                     <span className="msg-aviso">Bairro sem região: nenhuma região cadastrada (crie em "Regiões").</span>
                   )))}
             </div>
-            <label className="campo span-4">
+            <label className={classeCampo('cep')}>
+              <span>CEP</span>
+              <input
+                inputMode="numeric"
+                placeholder="00000-000"
+                value={cep}
+                onChange={(e) => setCep(formatarCep(e.target.value))}
+                maxLength={9}
+              />
+              {msgErro('cep')}
+            </label>
+            <label className="campo span-3">
               <span>Ponto de referência</span>
               <input value={referencia} onChange={(e) => setReferencia(e.target.value)} placeholder="Opcional" />
             </label>

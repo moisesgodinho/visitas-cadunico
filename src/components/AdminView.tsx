@@ -5,6 +5,7 @@ import type { Atividade, Eu, InfoServidor, Perfil, UsuarioAdmin, UsuarioCriado }
 import { LABEL_PERFIL } from '../api/tipos';
 import { ErroBackup, lerBackup, TAMANHO_MAXIMO_BACKUP } from '../utils/backup';
 import { dataHoraBR } from '../utils/date';
+import { BaseCecad } from './BaseCecad';
 import { Icone } from './Icone';
 import { Modal } from './Modal';
 import { Select } from './Select';
@@ -348,6 +349,8 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
           aria-label="Arquivo de backup"
         />
       </section>
+
+      <BaseCecad avisar={avisar} onAlterada={() => void carregar()} />
 
       <section className="painel-admin">
         <header className="painel-admin-topo">

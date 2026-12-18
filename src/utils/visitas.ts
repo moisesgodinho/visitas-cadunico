@@ -32,13 +32,20 @@ export function regularizarVisita(v: Visita, dados: RegularizacaoDados, agora: s
   };
 }
 
-type CamposNovos = 'telefones' | 'prontuario' | 'ultimaAtualizacao' | 'dispensa';
+/** Campo numérico de tamanho fixo vindo de fora (backup, outra versão): só dígitos, ou '' se não servir. */
+function soDigitos(valor: unknown, tamanho: number): string {
+  const d = typeof valor === 'string' ? valor.replace(/\D/g, '') : '';
+  return d.length === tamanho ? d : '';
+}
+
+type CamposNovos = 'telefones' | 'prontuario' | 'codigoFamiliar' | 'cep' | 'ultimaAtualizacao' | 'dispensa';
 type VisitaArmazenada = Omit<Visita, CamposNovos> & Partial<Pick<Visita, CamposNovos>> & { visitadoEm?: string };
 
 /**
  * Ajusta dados gravados por versões anteriores: visitas marcadas como Visitado pelo
  * antigo seletor de situação (campo visitadoEm) ganham um registro com os textos vazios;
- * solicitações gravadas antes dos campos de telefones, prontuário, última atualização e dispensa ficam com eles vazios.
+ * solicitações gravadas antes dos campos de telefones, prontuário, código familiar, CEP, última atualização e
+ * dispensa ficam com eles vazios.
  */
 export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
   return lista.map(({ visitadoEm, ...armazenada }) => {
@@ -46,6 +53,8 @@ export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
       ...armazenada,
       telefones: armazenada.telefones ?? [],
       prontuario: armazenada.prontuario ?? '',
+      codigoFamiliar: soDigitos(armazenada.codigoFamiliar, 11),
+      cep: soDigitos(armazenada.cep, 8),
       ultimaAtualizacao: armazenada.ultimaAtualizacao ?? '',
       dispensa: armazenada.dispensa ?? '',
     };

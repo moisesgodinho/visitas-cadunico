@@ -64,6 +64,12 @@ describe('Formulário de Campo impresso (modelo oficial do Anexo II)', () => {
     expect(textos(campos, 1)).toEqual(['Ana Souza', '529.982.247-25', 'CRAS Centro', '(31) 3245-0000', 'ana@x.gov.br']);
   });
 
+  it('código familiar (1.3) e CEP (1.6) quando a solicitação tem', () => {
+    const sem = textos(montarPreenchimento(fila[0], comEntrevistador), 0);
+    const com = textos(montarPreenchimento({ ...fila[0], codigoFamiliar: '00123456789', cep: '01234567' }, comEntrevistador), 0);
+    expect(com.filter((t) => !sem.includes(t))).toEqual(['00123456789', '01234-567']);
+  });
+
   it('sem entrevistador padrão, o item 7 fica em branco', () => {
     const campos = montarPreenchimento(fila[0], { ...CONFIG_PADRAO, entrevistador: { ...comEntrevistador.entrevistador, nome: '' } });
     expect(textos(campos, 1)).toEqual([]);
