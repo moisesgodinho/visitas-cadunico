@@ -19,7 +19,8 @@ describe('Exportação Excel', () => {
     const ws = wb.getWorksheet('Fila')!;
     const cabecalho = (ws.getRow(3).values as unknown[]).slice(1);
     expect(cabecalho).toEqual([
-      'Prioridade', 'Pontuação', 'Data Solicitação', 'Nome Completo', 'CPF', 'Nº Prontuário', 'Telefones', 'Região', 'Bairro',
+      'Prioridade', 'Pontuação', 'Data Solicitação', 'Nome Completo', 'CPF', 'Nº Prontuário', 'Tipo de Cadastro', 'Telefones', 'Região',
+      'Bairro',
       'Rua/Logradouro', 'Número', 'Complemento', 'Ponto de Referência', 'Motivo da Visita',
       'Condições Prioritárias', 'Benefício', 'Status do Benefício', 'Última Atualização Cadastral',
       'Dispensa da Entrevista em Domicílio', 'Situação',

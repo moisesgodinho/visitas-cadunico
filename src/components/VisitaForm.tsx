@@ -9,6 +9,7 @@ import {
   MOTIVOS,
   SITUACOES_DISPENSA,
   STATUS_BENEFICIO,
+  TIPOS_CADASTRO,
 } from '../constants';
 import type {
   CondicaoPrioritaria,
@@ -17,6 +18,7 @@ import type {
   SituacaoDispensa,
   StatusBeneficio,
   StatusVisita,
+  TipoCadastro,
   Visita,
   VisitaDados,
 } from '../types';
@@ -102,6 +104,8 @@ type Erros = Partial<
 type AvisoCecad =
   | { tipo: 'preenchido'; referencia: string; semEndereco: boolean }
   | { tipo: 'nao-encontrado'; referencia: string }
+  | { tipo: 'nada-novo'; referencia: string }
+  | { tipo: 'sem-base' }
   | { tipo: 'erro' };
 
 /** O que a base do CECAD preencheu, para desfazer se o CPF for trocado. */
@@ -109,6 +113,8 @@ interface PreenchimentoFeito {
   cpf: string;
   dados: PreenchimentoCecad;
   condicoesIncluidas: CondicaoPrioritaria[];
+  /** Data que estava no campo quando a do CECAD (mais recente) entrou no lugar. */
+  ultimaAtualizacaoAnterior: string;
 }
 
 const deReferencia = (iso: string) => (iso ? ` (referência ${mesReferencia(iso)})` : '');
@@ -120,7 +126,9 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
   const [data, setData] = useState(isoParaBR(inicial?.dataSolicitacao ?? hojeISO()));
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [cpf, setCpf] = useState(formatarCPF(inicial?.cpf ?? ''));
-  const [prontuario, setProntuario] = useState(inicial?.prontuario ?? '');
+  // O nº do prontuário saiu do formulário; o das solicitações antigas é mantido ao salvar.
+  const prontuario = inicial?.prontuario ?? '';
+  const [tipoCadastro, setTipoCadastro] = useState<TipoCadastro | ''>(inicial?.tipoCadastro ?? '');
   const [codigoFamiliar, setCodigoFamiliar] = useState(inicial?.codigoFamiliar ?? '');
   const [cep, setCep] = useState(formatarCep(inicial?.cep ?? ''));
   const [avisoCecad, setAvisoCecad] = useState<AvisoCecad | null>(null);
@@ -241,6 +249,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       nome: nome.trim().replace(/\s+/g, ' '),
       cpf: cpfDigitos,
       prontuario: prontuario.trim(),
+      tipoCadastro,
       // O código familiar tem 11 dígitos; quem digita costuma omitir os zeros à esquerda.
       codigoFamiliar: codigoFamiliar ? codigoFamiliar.padStart(11, '0') : '',
       telefones: telefones
@@ -278,7 +287,8 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
     setBairro(limpar(d.bairro));
     setReferencia(limpar(d.referencia));
     setCep(limpar(formatarCep(d.cep)));
-    setUltimaAtualizacao(limpar(d.ultimaAtualizacao ? isoParaBR(d.ultimaAtualizacao) : ''));
+    const dataPreenchida = d.ultimaAtualizacao ? isoParaBR(d.ultimaAtualizacao) : '';
+    setUltimaAtualizacao((atual) => (dataPreenchida && atual === dataPreenchida ? p.ultimaAtualizacaoAnterior : atual));
     setBeneficio(limpar(d.beneficio));
     setTelefones((atual) =>
       atual.map((t, i) => {
@@ -289,8 +299,11 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
     setCondicoes((atual) => atual.filter((c) => !p.condicoesIncluidas.includes(c)));
   }
 
-  /** Preenche os campos ainda vazios com os dados da base do CECAD (o que já foi digitado não muda). */
-  async function consultarCecad(cpfBusca: string) {
+  /**
+   * Preenche os campos ainda vazios com os dados da base do CECAD (o que já foi digitado não muda). A data da última
+   * atualização cadastral também é trocada quando a do CECAD é mais recente. `manual`: pedido pelo botão (edição).
+   */
+  async function consultarCecad(cpfBusca: string, manual = false) {
     let r: ConsultaCecad;
     try {
       r = await api<ConsultaCecad>('GET', `/api/cecad/${cpfBusca}`);
@@ -298,12 +311,42 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       if (cpfConsultado.current === cpfBusca) setAvisoCecad({ tipo: 'erro' });
       return;
     }
-    if (cpfConsultado.current !== cpfBusca || !r.situacao) return;
+    if (cpfConsultado.current !== cpfBusca) return;
+    if (!r.situacao) {
+      if (manual) setAvisoCecad({ tipo: 'sem-base' });
+      return;
+    }
     if (!r.pessoa) {
       setAvisoCecad({ tipo: 'nao-encontrado', referencia: r.situacao.referencia });
       return;
     }
     const d = preencherComCecad(r.pessoa, r.familia, new Date());
+    const novaData = d.ultimaAtualizacao ? isoParaBR(d.ultimaAtualizacao) : '';
+    const dataMaisNova = (atual: string) => {
+      if (!novaData) return false;
+      if (!atual.trim()) return true;
+      const iso = brParaISO(atual);
+      return !!iso && d.ultimaAtualizacao > iso;
+    };
+    // O que vai mudar, com os valores da tela agora (no cadastro novo, quase tudo; na edição, talvez nada).
+    const vazioComDado = (atual: string, valor: string) => !atual.trim() && !!valor;
+    const vaiMudar =
+      vazioComDado(nome, d.nome) ||
+      vazioComDado(codigoFamiliar, d.codigoFamiliar) ||
+      vazioComDado(rua, d.rua) ||
+      vazioComDado(numero, d.numero) ||
+      vazioComDado(complemento, d.complemento) ||
+      vazioComDado(bairro, d.bairro) ||
+      vazioComDado(referencia, d.referencia) ||
+      vazioComDado(cep, d.cep) ||
+      dataMaisNova(ultimaAtualizacao) ||
+      (statusBeneficio !== 'SEM_BENEFICIO' && vazioComDado(beneficio, d.beneficio)) ||
+      (d.telefones.length > 0 && !telefones.some((t) => somenteDigitos(t.numero))) ||
+      d.condicoes.some((c) => !condicoes.includes(c));
+    if (!vaiMudar) {
+      setAvisoCecad({ tipo: 'nada-novo', referencia: r.situacao.referencia });
+      return;
+    }
     const encher = (valor: string) => (atual: string) => (atual.trim() ? atual : valor);
     setNome(encher(d.nome));
     setCodigoFamiliar(encher(d.codigoFamiliar));
@@ -313,7 +356,7 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
     setBairro(encher(d.bairro));
     setReferencia(encher(d.referencia));
     setCep(encher(formatarCep(d.cep)));
-    setUltimaAtualizacao(encher(d.ultimaAtualizacao ? isoParaBR(d.ultimaAtualizacao) : ''));
+    setUltimaAtualizacao((atual) => (dataMaisNova(atual) ? novaData : atual));
     if (statusBeneficio !== 'SEM_BENEFICIO') setBeneficio(encher(d.beneficio));
     if (d.telefones.length > 0) {
       setTelefones((atual) =>
@@ -326,7 +369,12 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
       );
     }
     setCondicoes((atual) => [...atual, ...d.condicoes.filter((c) => !atual.includes(c))]);
-    preenchido.current = { cpf: cpfBusca, dados: d, condicoesIncluidas: d.condicoes.filter((c) => !condicoes.includes(c)) };
+    preenchido.current = {
+      cpf: cpfBusca,
+      dados: d,
+      condicoesIncluidas: d.condicoes.filter((c) => !condicoes.includes(c)),
+      ultimaAtualizacaoAnterior: ultimaAtualizacao,
+    };
     setAvisoCecad({ tipo: 'preenchido', referencia: r.situacao.referencia, semEndereco: !r.familia });
   }
 
@@ -476,20 +524,37 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
           {avisoCecad?.tipo === 'nao-encontrado' && (
             <p className="dica-cecad">CPF não encontrado na base do CECAD{deReferencia(avisoCecad.referencia)}.</p>
           )}
+          {modo !== 'novo' && cpfDigitos.length === 11 && validarCPF(cpfDigitos) && avisoCecad?.tipo !== 'preenchido' && (
+            <div className="completar-cecad">
+              <button type="button" className="btn btn-pequeno" onClick={() => void consultarCecad(cpfDigitos, true)}>
+                <Icone nome="download" tamanho={16} /> Completar com a base do CECAD
+              </button>
+              <span className="dica-campo">
+                Preenche os campos vazios e atualiza a data da última atualização cadastral, se a do CECAD for mais recente.
+              </span>
+            </div>
+          )}
+          {avisoCecad?.tipo === 'nada-novo' && (
+            <p className="dica-cecad">
+              Nada a completar com a base do CECAD{deReferencia(avisoCecad.referencia)}: os campos já estão preenchidos.
+            </p>
+          )}
+          {avisoCecad?.tipo === 'sem-base' && (
+            <p className="dica-cecad">Nenhuma base do CECAD carregada (o administrador carrega na aba Administração).</p>
+          )}
           {avisoCecad?.tipo === 'erro' && (
             <p className="dica-cecad">Não foi possível consultar a base do CECAD agora: preencha os dados à mão.</p>
           )}
           <div className="grade grade-contato">
-            <label className="campo">
-              <span>Nº do prontuário</span>
-              <input
-                value={prontuario}
-                onChange={(e) => setProntuario(e.target.value)}
-                placeholder="Opcional"
-                maxLength={30}
-                autoComplete="off"
+            <div className="campo">
+              <span>Tipo de cadastro</span>
+              <Select
+                value={tipoCadastro}
+                onChange={(v) => setTipoCadastro(v as TipoCadastro | '')}
+                opcoes={[{ value: '', label: 'Não informado' }, ...TIPOS_CADASTRO]}
+                aria-label="Tipo de cadastro"
               />
-            </label>
+            </div>
             <label className={classeCampo('codigoFamiliar')}>
               <span>Código familiar</span>
               <input
@@ -502,6 +567,8 @@ export function VisitaForm({ modo, inicial, visitas, regioes, onSalvar, onFechar
               />
               {msgErro('codigoFamiliar')}
             </label>
+          </div>
+          <div className="grade grade-telefones">
             {telefones.map((t, i) => {
               const campo = `telefone${i}` as 'telefone0' | 'telefone1';
               return (

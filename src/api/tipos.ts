@@ -27,6 +27,8 @@ export interface ConfigGeral {
   tentativasParaComunicar: number;
   orgao: string;
   enderecoPosto: string;
+  /** Município/UF do item 1.7 do Formulário de Campo. */
+  municipio: string;
   versao: number;
 }
 
@@ -110,6 +112,19 @@ export interface ConsultaCecad {
   situacao: SituacaoCecad | null;
   pessoa: PessoaCecad | null;
   familia: FamiliaCecad | null;
+}
+
+/** Resposta da carga da base: a situação nova e quantas solicitações abertas foram atualizadas com ela. */
+export interface CargaCecad extends SituacaoCecad {
+  filaAtualizada: number;
+}
+
+/** Cruzamento da fila com a base do CECAD. */
+export interface FilaNoCecad {
+  /** null: nenhuma base carregada. */
+  situacao: SituacaoCecad | null;
+  /** Ids das solicitações abertas cujo CPF não está na base (fora as de inclusão/novo cadastro). */
+  foraDaBase: string[];
 }
 
 /** Bairro (localidade) das famílias da base do CECAD, com quantas famílias moram nele. */

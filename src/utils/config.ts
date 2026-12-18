@@ -7,6 +7,7 @@ export const CONFIG_PADRAO: Configuracao = {
   entrevistador: ENTREVISTADOR_VAZIO,
   orgao: '',
   enderecoPosto: '',
+  municipio: '',
 };
 
 /** Completa uma configuração salva (ou vinda de backup) com os valores padrão. */
@@ -18,5 +19,6 @@ export function completarConfig(salva: Partial<Configuracao> | null | undefined)
     tentativasParaComunicar:
       Number.isInteger(tentativas) && tentativas >= 1 && tentativas <= 10 ? tentativas : CONFIG_PADRAO.tentativasParaComunicar,
     entrevistador: { ...ENTREVISTADOR_VAZIO, ...salva?.entrevistador },
+    municipio: typeof salva?.municipio === 'string' ? salva.municipio.trim().slice(0, 80) : '',
   };
 }

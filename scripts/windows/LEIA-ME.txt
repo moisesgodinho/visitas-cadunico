@@ -69,7 +69,9 @@ Opcao B - manual:
 - O administrador esqueceu a senha: dois cliques em "redefinir-senha.bat".
 - Outra pessoa esqueceu a senha: o administrador usa "Nova senha" na aba
   "Administracao".
-- Mensagens e erros do servidor (inicio automatico): dados\servidor.log
+- Mensagens e erros do servidor (inicio automatico): dados\servidor.log. O arquivo
+  vai ate 5 MB; depois vira servidor.log.1 e comeca outro (ficam os 3 ultimos).
+  Se o servidor nem chegar a ligar, veja dados\servidor-falhas.log.
 - Peca a TI da prefeitura um IP fixo para o servidor; assim o endereco com IP
   tambem nunca muda.
 

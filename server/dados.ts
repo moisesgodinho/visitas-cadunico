@@ -73,6 +73,78 @@ function gravarVisita(db: Banco, v: Visita, versao: number, seq: number, autor: 
   }
 }
 
+/** Dados do CECAD de um CPF usados para atualizar a fila. */
+export interface CecadDoCpf {
+  codigoFamiliar: string;
+  /** null: a família não veio nas planilhas (só PESSOA.xlsx). */
+  familia: { ultimaAtualizacao: string; cep: string } | null;
+}
+
+/**
+ * Depois de carregar a base do CECAD (na mesma transação): nas solicitações abertas (Pendente ou Em Rota) troca a
+ * data da última atualização cadastral quando a do CECAD é mais recente (e não está no futuro) e completa código
+ * familiar e CEP em branco. Cada solicitação alterada ganha versão nova, para chegar aos colegas na sincronização.
+ */
+export function atualizarFilaComCecad(
+  db: Banco,
+  autor: LinhaUsuario,
+  doCpf: (cpf: string) => CecadDoCpf | null,
+  hoje: string,
+): number {
+  const abertas = (
+    db.prepare(`${SELECT_VISITA} WHERE v.status IN ('PENDENTE', 'EM_ROTA') ORDER BY v.rowid`).all() as unknown as LinhaVisita[]
+  ).map(paraVisita);
+  const agora = new Date().toISOString();
+  let seq = 0;
+  const contagem = { data: 0, codigo: 0, cep: 0, total: 0 };
+  for (const { versao, atualizadoPor: _a, ...v } of abertas) {
+    const c = doCpf(v.cpf);
+    if (!c) continue;
+    const mudancas: Partial<Visita> = {};
+    const data = c.familia?.ultimaAtualizacao ?? '';
+    if (data && data <= hoje && (!v.ultimaAtualizacao || data > v.ultimaAtualizacao)) {
+      mudancas.ultimaAtualizacao = data;
+      contagem.data++;
+    }
+    if (!v.codigoFamiliar && c.codigoFamiliar) {
+      mudancas.codigoFamiliar = c.codigoFamiliar;
+      contagem.codigo++;
+    }
+    if (!v.cep && c.familia?.cep) {
+      mudancas.cep = c.familia.cep;
+      contagem.cep++;
+    }
+    if (Object.keys(mudancas).length === 0) continue;
+    seq ||= proximoSeq(db);
+    gravarVisita(db, { ...v, ...mudancas, atualizadoEm: agora }, (versao ?? 0) + 1, seq, autor, false);
+    contagem.total++;
+  }
+  if (contagem.total > 0) {
+    const partes = [
+      contagem.data && `${contagem.data} com a data da última atualização cadastral`,
+      contagem.codigo && `${contagem.codigo} com código familiar`,
+      contagem.cep && `${contagem.cep} com CEP`,
+    ].filter(Boolean);
+    registrarAtividade(db, autor, 'Atualizou a fila pela base do CECAD', `${contagem.total} solicitação(ões): ${partes.join(', ')}`);
+  }
+  return contagem.total;
+}
+
+/** Solicitações abertas cujo CPF não está na base do CECAD (as de inclusão/novo cadastro não entram). */
+export function abertasForaDoCecad(db: Banco): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT v.id FROM visitas v
+          WHERE v.status IN ('PENDENTE', 'EM_ROTA')
+            AND COALESCE(json_extract(v.dados, '$.motivo'), '') <> 'INCLUSAO'
+            AND NOT EXISTS (SELECT 1 FROM cecad_pessoas p WHERE p.cpf = v.cpf)
+          ORDER BY v.rowid`,
+      )
+      .all() as { id: string }[]
+  ).map((l) => l.id);
+}
+
 /** O que mudou, para o registro de atividades. */
 function descreverAlteracao(antes: Visita, depois: Visita): string {
   if (antes.status !== 'VISITADO' && depois.status === 'VISITADO') return 'Regularizou visita';
@@ -176,7 +248,13 @@ export function lerRegioes(db: Banco): RegioesServidor {
 export function lerConfig(db: Banco): ConfigGeral {
   const d = lerDocumento(db, 'config');
   const c = completarConfig(JSON.parse(d.valor));
-  return { tentativasParaComunicar: c.tentativasParaComunicar, orgao: c.orgao, enderecoPosto: c.enderecoPosto, versao: d.versao };
+  return {
+    tentativasParaComunicar: c.tentativasParaComunicar,
+    orgao: c.orgao,
+    enderecoPosto: c.enderecoPosto,
+    municipio: c.municipio,
+    versao: d.versao,
+  };
 }
 
 function limparRegioes(lista: unknown): Regiao[] {
@@ -263,12 +341,13 @@ export function salvarConfig(db: Banco, autor: LinhaUsuario, corpo: Record<strin
   if (typeof t !== 'number' || !Number.isInteger(t) || t < 1 || t > 10) throw new ErroHttp(400, 'Número de tentativas inválido.');
   const orgao = typeof corpo.orgao === 'string' ? corpo.orgao.trim().slice(0, 120) : '';
   const enderecoPosto = typeof corpo.enderecoPosto === 'string' ? corpo.enderecoPosto.trim().slice(0, 300) : '';
+  const municipio = typeof corpo.municipio === 'string' ? corpo.municipio.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
   return transacao(db, () => {
     const atual = lerConfig(db);
     if (corpo.versao !== atual.versao) {
       throw new ErroHttp(409, 'As configurações foram alteradas por outra pessoa. Confira e salve de novo.', 'CONFLITO', { atual });
     }
-    gravarDocumento(db, 'config', { tentativasParaComunicar: t, orgao, enderecoPosto }, atual.versao + 1);
+    gravarDocumento(db, 'config', { tentativasParaComunicar: t, orgao, enderecoPosto, municipio }, atual.versao + 1);
     registrarAtividade(db, autor, 'Alterou as configurações');
     return lerConfig(db);
   });
@@ -342,7 +421,12 @@ export function importarBackup(db: Banco, autor: LinhaUsuario | null, conteudo: 
     gravarDocumento(
       db,
       'config',
-      { tentativasParaComunicar: c.tentativasParaComunicar, orgao: c.orgao, enderecoPosto: c.enderecoPosto },
+      {
+        tentativasParaComunicar: c.tentativasParaComunicar,
+        orgao: c.orgao,
+        enderecoPosto: c.enderecoPosto,
+        municipio: c.municipio,
+      },
       lerConfig(db).versao + 1,
     );
     registrarAtividade(db, autor, acao, `${visitas.length} solicitação(ões), ${regioes.length} região(ões)`);

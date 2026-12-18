@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { api, mensagemDeErro } from '../api/cliente';
-import type { SituacaoCecad } from '../api/tipos';
+import type { CargaCecad, SituacaoCecad } from '../api/tipos';
 import type { LeituraCecad } from '../utils/cecad';
 import { lerPlanilhasCecad, mesReferencia } from '../utils/cecad';
 import { dataHoraBR } from '../utils/date';
@@ -13,12 +13,14 @@ interface Props {
   avisar: (msg: string, tipo?: 'ok' | 'erro') => void;
   /** Depois de carregar ou remover (atualiza o registro de atividades). */
   onAlterada: () => void;
+  /** A carga atualizou solicitações da fila: recarrega os dados da tela. */
+  onFilaAtualizada: () => void;
 }
 
 const numero = (n: number) => n.toLocaleString('pt-BR');
 
 /** Administração: planilhas do CECAD usadas para preencher as solicitações novas pelo CPF. */
-export function BaseCecad({ avisar, onAlterada }: Props) {
+export function BaseCecad({ avisar, onAlterada, onFilaAtualizada }: Props) {
   const [situacao, setSituacao] = useState<SituacaoCecad | null | undefined>(undefined);
   const [lendo, setLendo] = useState(false);
   const [lida, setLida] = useState<LeituraCecad | null>(null);
@@ -53,11 +55,15 @@ export function BaseCecad({ avisar, onAlterada }: Props) {
 
   async function enviar(l: LeituraCecad) {
     try {
-      const nova = await api<SituacaoCecad>('PUT', '/api/cecad', l.base);
+      const { filaAtualizada, ...nova } = await api<CargaCecad>('PUT', '/api/cecad', l.base);
       setSituacao(nova);
       setLida(null);
-      avisar(`Base do CECAD carregada: ${numero(nova.pessoas)} pessoa(s) com CPF.`);
+      avisar(
+        `Base do CECAD carregada: ${numero(nova.pessoas)} pessoa(s) com CPF.` +
+          (filaAtualizada > 0 ? ` ${numero(filaAtualizada)} solicitação(ões) da fila atualizada(s).` : ''),
+      );
       onAlterada();
+      if (filaAtualizada > 0) onFilaAtualizada();
     } catch (e) {
       avisar(mensagemDeErro(e, 'Não foi possível carregar a base do CECAD.'), 'erro');
     }
@@ -83,7 +89,9 @@ export function BaseCecad({ avisar, onAlterada }: Props) {
       <p>
         Com as planilhas extraídas do CECAD carregadas, ao digitar o CPF numa <strong>solicitação nova</strong> o sistema
         preenche nome, código familiar, telefones, endereço com CEP, data da última atualização, Bolsa Família e as
-        condições prioritárias (pessoa idosa, PcD e zona rural). Use <strong>TUDO.xlsx</strong>, ou{' '}
+        condições prioritárias (pessoa idosa, PcD e zona rural). Ao carregar, as solicitações pendentes e em rota recebem
+        a data da última atualização cadastral (quando a do CECAD é mais recente) e o código familiar e o CEP que estiverem
+        em branco; a fila passa a avisar quem atualizou o cadastro depois do pedido e quem não está na base. Use <strong>TUDO.xlsx</strong>, ou{' '}
         <strong>PESSOA.xlsx</strong> junto com <strong>FAMILIA.xlsx</strong> (escolha os dois de uma vez).
       </p>
       {situacao === undefined ? null : situacao ? (
@@ -146,6 +154,10 @@ export function BaseCecad({ avisar, onAlterada }: Props) {
             </p>
           )}
           <p>{situacao ? 'A base atual será substituída para toda a equipe.' : 'A base fica disponível para toda a equipe.'}</p>
+          <p className="confirmacao-detalhes">
+            As solicitações pendentes e em rota recebem a data da última atualização cadastral do CECAD (quando for mais
+            recente) e o código familiar e o CEP que estiverem em branco.
+          </p>
         </Confirmacao>
       )}
       {removendo && (

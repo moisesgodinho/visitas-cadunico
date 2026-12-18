@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
-import { LABEL_MOTIVO } from '../constants';
+import { LABEL_MOTIVO, LABEL_TIPO_CADASTRO } from '../constants';
 import { LIMITE_TEXTO_CAMPO } from '../types';
 import type { Configuracao, Entrevistador, FormularioCampo, RegularizacaoDados, VisitaPriorizada } from '../types';
 import { formatarCPF } from '../utils/cpf';
@@ -138,6 +138,12 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
               <div>
                 <dt>Prontuário</dt>
                 <dd>{visita.prontuario}</dd>
+              </div>
+            )}
+            {visita.tipoCadastro && (
+              <div>
+                <dt>Tipo de cadastro</dt>
+                <dd>{LABEL_TIPO_CADASTRO[visita.tipoCadastro]}</dd>
               </div>
             )}
             {visita.telefones.length > 0 && (

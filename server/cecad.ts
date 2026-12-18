@@ -1,10 +1,12 @@
-import type { BairrosCecad, ConsultaCecad, SituacaoCecad } from '../src/api/tipos';
+import type { BairrosCecad, CargaCecad, ConsultaCecad, FilaNoCecad, SituacaoCecad } from '../src/api/tipos';
 import type { FamiliaCecad } from '../src/utils/cecad';
 import { ErroBaseCecad, validarBaseCecad } from '../src/utils/cecad';
-import { isoParaBR } from '../src/utils/date';
+import { hojeISO, isoParaBR } from '../src/utils/date';
 import { normalizarBairro } from '../src/utils/regioes';
 import type { Banco } from './banco';
 import { transacao } from './banco';
+import type { CecadDoCpf } from './dados';
+import { abertasForaDoCecad, atualizarFilaComCecad } from './dados';
 import { ErroHttp } from './http';
 import type { LinhaUsuario } from './usuarios';
 import { registrarAtividade } from './usuarios';
@@ -35,8 +37,11 @@ export function lerSituacaoCecad(db: Banco): SituacaoCecad | null {
   };
 }
 
-/** Substitui a base inteira pela enviada. */
-export function carregarCecad(db: Banco, autor: LinhaUsuario, corpo: unknown): SituacaoCecad {
+/**
+ * Substitui a base inteira pela enviada e, na mesma transação, atualiza as solicitações abertas com ela (data da
+ * última atualização cadastral, código familiar e CEP).
+ */
+export function carregarCecad(db: Banco, autor: LinhaUsuario, corpo: unknown): CargaCecad {
   let base;
   try {
     base = validarBaseCecad(corpo);
@@ -57,7 +62,17 @@ export function carregarCecad(db: Banco, autor: LinhaUsuario, corpo: unknown): S
     ).run(base.referencia, new Date().toISOString(), autor.nome, familias, pessoas);
     const ref = base.referencia ? `, referência ${isoParaBR(base.referencia)}` : '';
     registrarAtividade(db, autor, 'Carregou a base do CECAD', `${pessoas.toLocaleString('pt-BR')} pessoa(s), ${familias.toLocaleString('pt-BR')} família(s)${ref}`);
-    return lerSituacaoCecad(db)!;
+    const consulta = db.prepare(
+      'SELECT p.codigo_familiar, f.dados FROM cecad_pessoas p LEFT JOIN cecad_familias f ON f.codigo = p.codigo_familiar WHERE p.cpf = ?',
+    );
+    const doCpf = (cpf: string): CecadDoCpf | null => {
+      const l = consulta.get(cpf) as { codigo_familiar: string; dados: string | null } | undefined;
+      if (!l) return null;
+      const f = l.dados ? (JSON.parse(l.dados) as FamiliaCecad) : null;
+      return { codigoFamiliar: l.codigo_familiar, familia: f && { ultimaAtualizacao: f.ultimaAtualizacao, cep: f.cep } };
+    };
+    const filaAtualizada = atualizarFilaComCecad(db, autor, doCpf, hojeISO());
+    return { ...lerSituacaoCecad(db)!, filaAtualizada };
   });
 }
 
@@ -105,6 +120,12 @@ export function listarBairrosCecad(db: Banco): BairrosCecad {
 /** Quanto a grafia informa além de letras maiúsculas sem acento. */
 function riqueza(nome: string): number {
   return (nome !== nome.toUpperCase() ? 2 : 0) + (nome !== nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '') ? 1 : 0);
+}
+
+/** Solicitações abertas cujo CPF não está na base (para o aviso na fila). Só ids: nada além do que a fila já tem. */
+export function filaNoCecad(db: Banco): FilaNoCecad {
+  const situacao = lerSituacaoCecad(db);
+  return { situacao, foraDaBase: situacao ? abertasForaDoCecad(db) : [] };
 }
 
 export function consultarCecad(db: Banco, cpf: string): ConsultaCecad {

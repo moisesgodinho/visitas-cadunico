@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../api/cliente';
+import type { FilaNoCecad } from '../api/tipos';
 import { LABEL_NIVEL, NIVEIS } from '../constants';
-import type { NivelPrioridade, Regiao, VisitaPriorizada } from '../types';
+import type { NivelPrioridade, Regiao, Visita, VisitaPriorizada } from '../types';
+import { mesReferencia } from '../utils/cecad';
 import { hojeISO, isoParaBR } from '../utils/date';
 import { exportarPlanilha } from '../utils/exportarExcel';
 import { SEM_REGIAO, correspondeRegiao, criarBusca } from '../utils/filtros';
@@ -11,13 +14,21 @@ import { Icone } from './Icone';
 import { Select } from './Select';
 import type { NomeIcone } from './Icone';
 
+type FiltroCecad = '' | 'ATUALIZADO' | 'FORA';
+
 interface Filtros {
   busca: string;
   nivel: NivelPrioridade | '';
   regiao: string;
+  cecad: FiltroCecad;
 }
 
-const FILTROS_VAZIOS: Filtros = { busca: '', nivel: '', regiao: '' };
+const FILTROS_VAZIOS: Filtros = { busca: '', nivel: '', regiao: '', cecad: '' };
+
+/** A última atualização cadastral (vinda do CECAD ou digitada) é posterior ao pedido: a visita pode não ser mais necessária. */
+export function atualizadoDepoisDoPedido(v: Visita): boolean {
+  return !!v.ultimaAtualizacao && v.ultimaAtualizacao > v.dataSolicitacao;
+}
 
 export interface Contagens {
   pendentes: number;
@@ -52,12 +63,14 @@ interface Props {
   avisar: (msg: string, tipo?: 'ok' | 'erro') => void;
 }
 
-function aplicarFiltros(fila: VisitaPriorizada[], f: Filtros): VisitaPriorizada[] {
+function aplicarFiltros(fila: VisitaPriorizada[], f: Filtros, foraDaBase: Set<string>): VisitaPriorizada[] {
   const busca = criarBusca(f.busca);
   return fila.filter(
     (v) =>
       (!f.nivel || v.nivel === f.nivel) &&
       correspondeRegiao(v.regiao, f.regiao) &&
+      (f.cecad !== 'ATUALIZADO' || atualizadoDepoisDoPedido(v)) &&
+      (f.cecad !== 'FORA' || foraDaBase.has(v.id)) &&
       busca(v),
   );
 }
@@ -67,6 +80,8 @@ function descreverFiltros(f: Filtros, regioes: Regiao[]): string {
   if (f.nivel) partes.push(`Prioridade ${LABEL_NIVEL[f.nivel]}`);
   if (f.regiao === SEM_REGIAO) partes.push('Sem região');
   else if (f.regiao) partes.push(regioes.find((r) => r.id === f.regiao)?.nome ?? 'Região');
+  if (f.cecad === 'ATUALIZADO') partes.push('Cadastro atualizado depois do pedido');
+  if (f.cecad === 'FORA') partes.push('Fora da base do CECAD');
   if (f.busca.trim()) partes.push(`Busca "${f.busca.trim()}"`);
   return partes.length ? `Filtros: ${partes.join('; ')}` : 'Sem filtros';
 }
@@ -142,8 +157,28 @@ export function FilaView({
 }: Props) {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
   const [exportando, setExportando] = useState(false);
+  const [noCecad, setNoCecad] = useState<FilaNoCecad | null>(null);
 
-  const filtrada = useMemo(() => aplicarFiltros(fila, filtros), [fila, filtros]);
+  // Quem está fora da base do CECAD: consulta de novo quando entram ou saem solicitações (ou mudam de CPF).
+  const chaveFila = useMemo(() => fila.map((v) => `${v.id}:${v.cpf}`).join(','), [fila]);
+  useEffect(() => {
+    if (!chaveFila) return; // fila vazia: nada a conferir
+    let ativo = true;
+    api<FilaNoCecad>('GET', '/api/cecad/fila')
+      .then((r) => ativo && setNoCecad(r))
+      .catch(() => {
+        // Sem a consulta, a fila funciona igual: só não mostra o aviso "Fora da base do CECAD".
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [chaveFila]);
+  const foraDaBase = useMemo(() => new Set(noCecad?.foraDaBase ?? []), [noCecad]);
+  const atualizados = useMemo(() => fila.filter(atualizadoDepoisDoPedido).length, [fila]);
+  const temCecad = !!noCecad?.situacao;
+  const referenciaCecad = noCecad?.situacao?.referencia ? ` (referência ${mesReferencia(noCecad.situacao.referencia)})` : '';
+
+  const filtrada = useMemo(() => aplicarFiltros(fila, filtros, foraDaBase), [fila, filtros, foraDaBase]);
   const temFiltro = JSON.stringify(filtros) !== JSON.stringify(FILTROS_VAZIOS);
 
   const emRota = modo === 'rota';
@@ -204,6 +239,21 @@ export function FilaView({
         </div>
       )}
 
+      {atualizados > 0 && filtros.cecad !== 'ATUALIZADO' && (
+        <div className="cartao-info" role="note">
+          <Icone nome="restaurar" tamanho={32} />
+          <div className="cartao-alerta-texto">
+            <strong>
+              {atualizados} {emRota ? 'visita(s) em rota' : 'solicitação(ões)'} com cadastro atualizado depois do pedido
+            </strong>
+            <span>A família já atualizou o cadastro depois da data da solicitação: confira se a visita ainda é necessária.</span>
+          </div>
+          <button type="button" className="btn btn-pequeno" onClick={() => setFiltros({ ...FILTROS_VAZIOS, cecad: 'ATUALIZADO' })}>
+            Ver somente estas
+          </button>
+        </div>
+      )}
+
       <div className="barra-ferramentas">
         <div className="filtros">
           <label className="campo campo-busca">
@@ -235,6 +285,20 @@ export function FilaView({
               ]}
             />
           </label>
+          {(temCecad || atualizados > 0 || filtros.cecad) && (
+            <label className="campo">
+              <span>CECAD</span>
+              <Select
+                value={filtros.cecad}
+                onChange={(v) => atualizar('cecad', v as FiltroCecad)}
+                opcoes={[
+                  { value: '', label: 'Todas' },
+                  { value: 'ATUALIZADO', label: 'Cadastro atualizado depois do pedido' },
+                  ...(temCecad ? [{ value: 'FORA', label: 'Fora da base do CECAD' }] : []),
+                ]}
+              />
+            </label>
+          )}
           {temFiltro && (
             <button type="button" className="btn-link limpar" onClick={() => setFiltros(FILTROS_VAZIOS)}>
               Limpar filtros
@@ -331,6 +395,22 @@ export function FilaView({
                   </td>
                   <CelulaPessoa v={v}>
                     {(v.tentativas?.length ?? 0) > 0 && <AvisoTentativas v={v} limite={tentativasParaComunicar} onClick={() => onVerHistorico(v)} />}
+                    {atualizadoDepoisDoPedido(v) && (
+                      <span
+                        className="selo-cecad atualizado"
+                        title="A última atualização cadastral é posterior à data da solicitação: confira se a visita ainda é necessária."
+                      >
+                        <Icone nome="restaurar" tamanho={14} /> Cadastro atualizado em {isoParaBR(v.ultimaAtualizacao)}
+                      </span>
+                    )}
+                    {foraDaBase.has(v.id) && (
+                      <span
+                        className="selo-cecad fora"
+                        title={`CPF não encontrado na base do CECAD${referenciaCecad}. Confira se a família foi excluída, mudou de município ou se o CPF está certo.`}
+                      >
+                        <Icone nome="alerta" tamanho={14} /> Fora da base do CECAD
+                      </span>
+                    )}
                   </CelulaPessoa>
                   <CelulaEndereco v={v} />
                   <CelulaMotivo v={v} />

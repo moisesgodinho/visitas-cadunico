@@ -4,6 +4,7 @@ import { baixarBackup, montarBackup, nomeArquivoBackup } from '../utils/backup';
 import { completarConfig } from '../utils/config';
 import { CHAVE_CONFIG, CHAVE_REGIOES, CHAVE_ULTIMO_BACKUP, CHAVE_VISITAS, lerArmazenado } from '../utils/storage';
 import { normalizarVisitas } from '../utils/visitas';
+import { Confirmacao } from './Confirmacao';
 
 const CHAVES_ANTIGAS = [CHAVE_VISITAS, CHAVE_REGIOES, CHAVE_CONFIG, CHAVE_ULTIMO_BACKUP];
 
@@ -22,6 +23,7 @@ function temDadosAntigos(): boolean {
  */
 export function AvisoDadosAntigos({ avisar }: { avisar: (msg: string, tipo?: 'ok' | 'erro') => void }) {
   const [visivel, setVisivel] = useState(temDadosAntigos);
+  const [confirmando, setConfirmando] = useState(false);
   if (!visivel) return null;
 
   const visitas = lerArmazenado<Visita[]>(CHAVE_VISITAS) ?? [];
@@ -49,11 +51,7 @@ export function AvisoDadosAntigos({ avisar }: { avisar: (msg: string, tipo?: 'ok
   }
 
   function apagar() {
-    const ok = window.confirm(
-      'Apagar deste navegador os dados da versão antiga?\n\n' +
-        'Isso não afeta os dados do servidor. Se ainda precisar deles, baixe o backup antes.',
-    );
-    if (!ok) return;
+    setConfirmando(false);
     try {
       for (const c of CHAVES_ANTIGAS) localStorage.removeItem(c);
     } catch {
@@ -73,10 +71,21 @@ export function AvisoDadosAntigos({ avisar }: { avisar: (msg: string, tipo?: 'ok
         <button type="button" className="btn btn-pequeno" onClick={baixar}>
           Baixar backup deles
         </button>
-        <button type="button" className="btn btn-pequeno btn-perigo" onClick={apagar}>
+        <button type="button" className="btn btn-pequeno btn-perigo" onClick={() => setConfirmando(true)}>
           Apagar deste navegador
         </button>
       </span>
+      {confirmando && (
+        <Confirmacao
+          titulo="Apagar os dados antigos deste navegador?"
+          textoConfirmar="Apagar"
+          perigo
+          onConfirmar={apagar}
+          onCancelar={() => setConfirmando(false)}
+        >
+          <p>Isso não afeta os dados do servidor. Se ainda precisar deles, baixe o backup antes.</p>
+        </Confirmacao>
+      )}
     </div>
   );
 }

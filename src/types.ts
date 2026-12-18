@@ -74,6 +74,8 @@ export interface Configuracao {
   orgao: string;
   /** Endereço do posto do Cadastro Único impresso na Comunicação Oficial (Anexo III). */
   enderecoPosto: string;
+  /** Município/UF impresso no item 1.7 do Formulário de Campo (ex.: "Belo Horizonte/MG"). */
+  municipio: string;
 }
 
 export interface Telefone {
@@ -86,6 +88,9 @@ export interface Telefone {
 /** Quantos telefones podem ser informados por solicitação. */
 export const MAX_TELEFONES = 2;
 
+/** Situação do cadastro da família informada na solicitação (ao lado do nº do prontuário). */
+export type TipoCadastro = 'NOVO' | 'ATUALIZACAO' | 'TRANSFERENCIA';
+
 export interface Visita {
   id: string;
   /** Data da solicitação no formato ISO (AAAA-MM-DD). Exibida como DD/MM/AAAA. */
@@ -95,6 +100,8 @@ export interface Visita {
   cpf: string;
   /** Número do prontuário da família no CRAS (opcional, texto livre). */
   prontuario: string;
+  /** Cadastro novo, atualização ou transferência; '' se não informado. */
+  tipoCadastro: TipoCadastro | '';
   /** Código familiar no Cadastro Único: 11 dígitos ou '' (item 1.3 do Formulário de Campo). */
   codigoFamiliar: string;
   /** Até MAX_TELEFONES telefones de contato. */

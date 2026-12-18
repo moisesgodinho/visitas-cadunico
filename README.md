@@ -9,7 +9,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - Cadastro de solicitações começando pelo CPF, com máscara/validação (dígitos verificadores). Se o CPF já existir, o
   formulário sugere **Editar solicitação** (pendente ou em rota, que não podem ser duplicadas) ou **Voltar para a fila**
   (visita já realizada).
-- Campos opcionais de **Nº do prontuário**, **código familiar**, **CEP**, até **2 telefones** (com marcação "de
+- Campos opcionais de **tipo de cadastro** (cadastro novo, atualização ou transferência; aparece na fila, nas
+  planilhas e no PDF do roteiro), **código familiar**, **CEP**, até **2 telefones** (com marcação "de
   recado", só para contato durante a visita), **última atualização cadastral** e **situação de dispensa da entrevista
   em domicílio** (IN SAGICAD nº 20/2026). O formulário avisa quando a situação dispensa a visita, quando o motivo é
   BPC (Portaria MDS nº 1.199/2026: entrevista em domicílio não exigida até 01/07/2027) e quando a condição Zona Rural /
@@ -24,7 +25,13 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   formulário preenche os campos ainda vazios: nome da pessoa (do RF ou de outro membro), código familiar, telefones
   (o tipo "recado" vem marcado), endereço com CEP e ponto de referência, última atualização cadastral, Bolsa Família e
   as condições Pessoa Idosa (alguém da família com 60 anos ou mais), PcD (alguém da família com deficiência) e Zona
-  Rural. Se o CPF for trocado, o que veio da base e não foi alterado é desfeito. As planilhas são lidas no navegador:
+  Rural. Se o CPF for trocado, o que veio da base e não foi alterado é desfeito. Ao editar uma solicitação, o botão
+  **Completar com a base do CECAD** faz o mesmo nos campos vazios e troca a data da última atualização cadastral
+  quando a do CECAD é mais recente. Ao carregar a base, as solicitações pendentes e em rota recebem a data da última
+  atualização cadastral do CECAD (quando mais recente) e o código familiar e o CEP que estiverem em branco; a fila
+  passa a marcar **Cadastro atualizado em...** (atualização posterior ao pedido: confira se a visita ainda é
+  necessária) e **Fora da base do CECAD** (CPF que não está na base, fora os pedidos de inclusão), com filtro próprio
+  (**CECAD**). As planilhas são lidas no navegador:
   para o servidor vão só nome, CPF e código familiar das pessoas com CPF e, das famílias delas, os dados usados no
   preenchimento. Carregar de novo substitui a base inteira (faça a cada nova extração). A base não entra no backup
   `.json`, mas fica nas cópias diárias do banco. Na aba **Regiões** aparecem os bairros das famílias da base, com o
@@ -44,8 +51,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - **Formulário de Campo impresso**: o próprio modelo oficial do Anexo II (páginas 15 e 16 do PDF de anexos da
   IN SAGICAD/MDS nº 23/2026, guardadas em `src/assets/anexo-ii-formulario-campo.pdf`), uma folha frente e verso por
   família, com o item 1 (família, código familiar, endereço, CEP e telefones), o item 2 marcado pelo motivo da
-  solicitação e o item 7 com o entrevistador padrão escritos por cima; município e os itens 3 a 6 ficam para preencher
-  à mão. Os espaçamentos irregulares do modelo foram igualados (todas as linhas do item 1 com a mesma altura e a mesma
+  solicitação, o item 1.7 com o município/UF das Configurações e o item 7 com o entrevistador padrão escritos por cima;
+  os itens 3 a 6 ficam para preencher à mão. Os espaçamentos irregulares do modelo foram igualados (todas as linhas do item 1 com a mesma altura e a mesma
   distância entre os itens do 3); o resto do desenho é o do MDS. Se o MDS publicar outra versão, troque o arquivo e
   confira as medidas em `src/utils/formularioCampoPdf.ts`. Pode ser impresso pelo ícone de impressora de cada
   família, pelo botão **Formulários de Campo (PDF)** da aba *Em Rota* ou junto com o PDF do roteiro
@@ -75,8 +82,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   IN nº 23/2026, IN nº 20/2026 com a IN nº 22/2026, IN nº 18/2026, Portaria MDS nº 1.199/2026, Portaria MC nº 810/2022,
   Informe nº 93) e onde aparece no sistema, com links para os documentos oficiais no site do MDS. As citações das
   normas nas telas também são links. *Os links precisam de acesso à internet.*
-- Aba **Configurações**: número de tentativas para "Comunicar o RUF" e dados da Comunicação Oficial (órgão e
-  endereço do posto) valem para toda a equipe e só o administrador altera; o entrevistador padrão (item 7) é pessoal.
+- Aba **Configurações**: número de tentativas para "Comunicar o RUF", município/UF (item 1.7 do Formulário de Campo)
+  e dados da Comunicação Oficial (órgão e endereço do posto) valem para toda a equipe e só o administrador altera; o entrevistador padrão (item 7) é pessoal.
 
 ### Uso por mais de uma pessoa
 
@@ -116,8 +123,9 @@ Copie a pasta `pacote/visitas-cadunico` para o computador servidor (ex.: `C:\Vis
    está o atalho para distribuir aos computadores da equipe.
 
 Outros arquivos: `redefinir-senha.bat` (administrador esqueceu a senha), `parar-servidor.bat` (para atualizar) e
-`remover-inicio-automatico.bat`. Os dados ficam em `dados/` (`visitas.db`, `backups/` e `servidor.log`): ao
-atualizar, troque só `dist/` e `dist-server/`, nunca `dados/`. Copie `dados/` para fora do servidor regularmente.
+`remover-inicio-automatico.bat`. Os dados ficam em `dados/` (`visitas.db`, `backups/` e `servidor.log`, que vai até
+5 MB e guarda os 3 anteriores como `.1`, `.2` e `.3`): ao atualizar, troque `dist/`, `dist-server/` e os `.bat`, nunca
+`dados/`. Copie `dados/` para fora do servidor regularmente.
 
 Comandos do servidor (`node dist-server/servidor.mjs ajuda`): `criar-admin LOGIN "NOME"`, `redefinir-senha LOGIN`,
 `carregar-exemplos` (dados de teste) e a opção `--porta N` (ou as variáveis `PORTA` e `PASTA_DADOS`).
@@ -136,8 +144,9 @@ interno (ex.: `http://visitas`) e IP fixo para o servidor.
 npm install
 npm run servidor:dev   # compila e sobe a API na porta 3001 (dados em ./dados)
 npm run dev            # site em http://localhost:5173; o Vite repassa /api para a porta 3001
-npm test               # testes das regras e do servidor (API real com banco em memória)
+npm test               # testes das regras, do servidor (API real com banco em memória) e das telas (jsdom)
 npm run typecheck
+npm run lint           # oxlint: regras do ESLint, React e Vitest (o typescript-eslint ainda não roda no TypeScript 7)
 ```
 
 Na primeira vez, crie um usuário: `node dist-server/servidor.mjs criar-admin admin "Administrador"` e, se quiser,

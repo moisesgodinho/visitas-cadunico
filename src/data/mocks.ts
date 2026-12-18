@@ -127,6 +127,7 @@ export function criarVisitasExemplo(hoje: Date = new Date()): Visita[] {
     nome: s.nome,
     cpf: completarCPF(s.cpfBase),
     prontuario: s.prontuario ?? '',
+    tipoCadastro: s.motivo === 'INCLUSAO' ? 'NOVO' : 'ATUALIZACAO',
     codigoFamiliar: '',
     telefones: (s.telefones ?? []).map((t) => ({ numero: t.replace('*', ''), recado: t.endsWith('*') })),
     rua: s.rua,

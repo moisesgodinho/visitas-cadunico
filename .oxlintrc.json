@@ -1,0 +1,22 @@
+{
+  // Verificação do código (npm run lint). O oxlint aplica as regras do ESLint (e dos plugins de React, TypeScript e
+  // Vitest) sem depender do pacote "typescript": o TypeScript 7 usado aqui não tem a API que o typescript-eslint exige.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import", "vitest"],
+  "env": { "browser": true, "node": true, "es2024": true },
+  // Só o que costuma ser erro de verdade; as categorias de estilo ficam de fora.
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    // As telas carregam dados ao abrir com useEffect(() => { void carregar() }) e o estado muda depois do await.
+    "react/set-state-in-effect": "off",
+    // Nos testes, vi.fn() sem tipo é suficiente.
+    "vitest/require-mock-type-parameters": "off",
+    "no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "destructuredArrayIgnorePattern": "^_", "caughtErrors": "none" }
+    ]
+  },
+  "ignorePatterns": ["dist/**", "dist-server/**", "pacote/**"]
+}

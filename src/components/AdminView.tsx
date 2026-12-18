@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { api, baixarDaApi, mensagemDeErro } from '../api/cliente';
 import type { Atividade, Eu, InfoServidor, Perfil, UsuarioAdmin, UsuarioCriado } from '../api/tipos';
 import { LABEL_PERFIL } from '../api/tipos';
 import { ErroBackup, lerBackup, TAMANHO_MAXIMO_BACKUP } from '../utils/backup';
 import { dataHoraBR } from '../utils/date';
 import { BaseCecad } from './BaseCecad';
+import { Confirmacao } from './Confirmacao';
 import { Icone } from './Icone';
 import { Modal } from './Modal';
 import { Select } from './Select';
@@ -31,6 +32,16 @@ function tamanhoLegivel(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
 
+/** Pergunta de confirmação dentro da página (no lugar do window.confirm do navegador). */
+interface Pergunta {
+  titulo: string;
+  texto: ReactNode;
+  textoConfirmar: string;
+  textoAguarde?: string;
+  perigo?: boolean;
+  acao: () => Promise<unknown>;
+}
+
 interface SenhaMostrada {
   titulo: string;
   nome: string;
@@ -46,6 +57,8 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
   const [mostrarAtividades, setMostrarAtividades] = useState(ATIVIDADES_POR_PAGINA);
   const [senha, setSenha] = useState<SenhaMostrada | null>(null);
   const [criando, setCriando] = useState(false);
+  const [pergunta, setPergunta] = useState<Pergunta | null>(null);
+  const [renomeando, setRenomeando] = useState<UsuarioAdmin | null>(null);
   const entradaBackup = useRef<HTMLInputElement>(null);
 
   const carregar = useCallback(async () => {
@@ -81,37 +94,81 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
   function trocarPerfil(u: UsuarioAdmin, perfil: string) {
     if (perfil === u.perfil || !(perfil in LABEL_PERFIL)) return;
     const p = perfil as Perfil;
-    const extra = p === 'ADMIN' ? '\n\nAdministradores gerenciam contas, regiões, configurações e backups.' : '';
-    if (!window.confirm(`Mudar ${u.nome} para ${LABEL_PERFIL[p]}?${extra}`)) return;
-    void alterar(u, { perfil: p }, `${u.nome} agora é ${LABEL_PERFIL[p]}.`);
+    setPergunta({
+      titulo: 'Mudar o perfil?',
+      texto: (
+        <>
+          <p>
+            Mudar <strong>{u.nome}</strong> para <strong>{LABEL_PERFIL[p]}</strong>?
+          </p>
+          {p === 'ADMIN' && (
+            <p className="confirmacao-detalhes">Administradores gerenciam contas, regiões, configurações e backups.</p>
+          )}
+        </>
+      ),
+      textoConfirmar: 'Mudar perfil',
+      acao: () => alterar(u, { perfil: p }, `${u.nome} agora é ${LABEL_PERFIL[p]}.`),
+    });
   }
 
   function alternarAtivo(u: UsuarioAdmin) {
-    const msg = u.ativo
-      ? `Desativar a conta de ${u.nome}?\n\nA pessoa sai do sistema na hora e não consegue mais entrar. O histórico dos registros dela é mantido.`
-      : `Reativar a conta de ${u.nome}?`;
-    if (!window.confirm(msg)) return;
-    void alterar(u, { ativo: !u.ativo }, u.ativo ? `Conta de ${u.nome} desativada.` : `Conta de ${u.nome} reativada.`);
-  }
-
-  function renomear(u: UsuarioAdmin) {
-    const nome = window.prompt(`Nome completo de ${u.login}:`, u.nome)?.trim();
-    if (!nome || nome === u.nome) return;
-    void alterar(u, { nome }, 'Nome atualizado.');
-  }
-
-  async function redefinir(u: UsuarioAdmin) {
-    const ok = window.confirm(
-      `Gerar uma nova senha provisória para ${u.nome}?\n\nA senha atual deixa de funcionar e a pessoa sai do sistema em todos os computadores.`,
+    setPergunta(
+      u.ativo
+        ? {
+            titulo: 'Desativar a conta?',
+            texto: (
+              <>
+                <p>
+                  Desativar a conta de <strong>{u.nome}</strong>?
+                </p>
+                <p className="confirmacao-detalhes">
+                  A pessoa sai do sistema na hora e não consegue mais entrar. O histórico dos registros dela é mantido.
+                </p>
+              </>
+            ),
+            textoConfirmar: 'Desativar',
+            perigo: true,
+            acao: () => alterar(u, { ativo: false }, `Conta de ${u.nome} desativada.`),
+          }
+        : {
+            titulo: 'Reativar a conta?',
+            texto: (
+              <p>
+                Reativar a conta de <strong>{u.nome}</strong>? A pessoa volta a entrar com a senha que já tinha.
+              </p>
+            ),
+            textoConfirmar: 'Reativar',
+            acao: () => alterar(u, { ativo: true }, `Conta de ${u.nome} reativada.`),
+          },
     );
-    if (!ok) return;
-    try {
-      const r = await api<{ senhaProvisoria: string }>('POST', `/api/usuarios/${u.id}/senha`);
-      setSenha({ titulo: 'Nova senha provisória', nome: u.nome, login: u.login, senha: r.senhaProvisoria });
-      void carregar();
-    } catch (e) {
-      avisar(mensagemDeErro(e), 'erro');
-    }
+  }
+
+  function redefinir(u: UsuarioAdmin) {
+    setPergunta({
+      titulo: 'Gerar nova senha provisória?',
+      texto: (
+        <>
+          <p>
+            Gerar uma nova senha provisória para <strong>{u.nome}</strong>?
+          </p>
+          <p className="confirmacao-detalhes">
+            A senha atual deixa de funcionar e a pessoa sai do sistema em todos os computadores.
+          </p>
+        </>
+      ),
+      textoConfirmar: 'Gerar nova senha',
+      textoAguarde: 'Gerando...',
+      perigo: true,
+      acao: async () => {
+        try {
+          const r = await api<{ senhaProvisoria: string }>('POST', `/api/usuarios/${u.id}/senha`);
+          setSenha({ titulo: 'Nova senha provisória', nome: u.nome, login: u.login, senha: r.senhaProvisoria });
+          void carregar();
+        } catch (e) {
+          avisar(mensagemDeErro(e), 'erro');
+        }
+      },
+    });
   }
 
   async function baixarBackup() {
@@ -137,18 +194,35 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
       const texto = await arquivo.text();
       const lido = lerBackup(texto);
       const de = lido.geradoEm ? ` de ${dataHoraBR(new Date(lido.geradoEm))}` : '';
-      const ok = window.confirm(
-        `Importar o backup${de}?\n\n` +
-          `O arquivo tem ${lido.visitas.length} solicitação(ões) e ${lido.regioes.length} região(ões).\n` +
-          'TODAS as solicitações, regiões e configurações do servidor serão SUBSTITUÍDAS, para toda a equipe.\n\n' +
-          'Antes de importar, um backup dos dados atuais será baixado por segurança.',
-      );
-      if (!ok) return;
-      if (!(await baixarBackup())) return;
-      const r = await api<{ visitas: number; regioes: number }>('POST', '/api/backup', JSON.parse(texto));
-      avisar(`Backup importado: ${r.visitas} solicitação(ões) e ${r.regioes} região(ões).`);
-      onDadosSubstituidos();
-      void carregar();
+      setPergunta({
+        titulo: `Importar o backup${de}?`,
+        texto: (
+          <>
+            <p>
+              O arquivo tem {lido.visitas.length} solicitação(ões) e {lido.regioes.length} região(ões).
+            </p>
+            <p>
+              <strong>Todas</strong> as solicitações, regiões e configurações do servidor serão{' '}
+              <strong>substituídas</strong>, para toda a equipe.
+            </p>
+            <p className="confirmacao-detalhes">Antes de importar, um backup dos dados atuais é baixado por segurança.</p>
+          </>
+        ),
+        textoConfirmar: 'Importar',
+        textoAguarde: 'Importando...',
+        perigo: true,
+        acao: async () => {
+          if (!(await baixarBackup())) return;
+          try {
+            const r = await api<{ visitas: number; regioes: number }>('POST', '/api/backup', JSON.parse(texto));
+            avisar(`Backup importado: ${r.visitas} solicitação(ões) e ${r.regioes} região(ões).`);
+            onDadosSubstituidos();
+            void carregar();
+          } catch (e) {
+            avisar(mensagemDeErro(e, 'Não foi possível importar o backup.'), 'erro');
+          }
+        },
+      });
     } catch (e) {
       avisar(e instanceof ErroBackup ? e.message : mensagemDeErro(e, 'Não foi possível importar o backup.'), 'erro');
     }
@@ -242,12 +316,12 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
                       <td className="texto-suave">{quando(u.ultimoAcesso)}</td>
                       <td>
                         <div className="acoes-usuario">
-                          <button type="button" className="btn btn-pequeno" onClick={() => renomear(u)}>
+                          <button type="button" className="btn btn-pequeno" onClick={() => setRenomeando(u)}>
                             Editar nome
                           </button>
                           {!souEu && (
                             <>
-                              <button type="button" className="btn btn-pequeno" onClick={() => void redefinir(u)} disabled={!u.ativo}>
+                              <button type="button" className="btn btn-pequeno" onClick={() => redefinir(u)} disabled={!u.ativo}>
                                 <Icone nome="cadeado" tamanho={14} /> Nova senha
                               </button>
                               <button
@@ -350,7 +424,7 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
         />
       </section>
 
-      <BaseCecad avisar={avisar} onAlterada={() => void carregar()} />
+      <BaseCecad avisar={avisar} onAlterada={() => void carregar()} onFilaAtualizada={onDadosSubstituidos} />
 
       <section className="painel-admin">
         <header className="painel-admin-topo">
@@ -398,6 +472,33 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
           </>
         )}
       </section>
+
+      {pergunta && (
+        <Confirmacao
+          titulo={pergunta.titulo}
+          textoConfirmar={pergunta.textoConfirmar}
+          textoAguarde={pergunta.textoAguarde}
+          perigo={pergunta.perigo}
+          onConfirmar={async () => {
+            await pergunta.acao();
+            setPergunta(null);
+          }}
+          onCancelar={() => setPergunta(null)}
+        >
+          {pergunta.texto}
+        </Confirmacao>
+      )}
+
+      {renomeando && (
+        <EditarNome
+          usuario={renomeando}
+          onFechar={() => setRenomeando(null)}
+          onSalvar={async (nome) => {
+            await alterar(renomeando, { nome }, 'Nome atualizado.');
+            setRenomeando(null);
+          }}
+        />
+      )}
 
       {criando && (
         <NovoUsuario
@@ -458,6 +559,58 @@ export function AdminView({ eu, avisar, onDadosSubstituidos }: Props) {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Nome completo de uma conta (no lugar do window.prompt do navegador). */
+function EditarNome({
+  usuario,
+  onFechar,
+  onSalvar,
+}: {
+  usuario: UsuarioAdmin;
+  onFechar: () => void;
+  onSalvar: (nome: string) => Promise<void>;
+}) {
+  const [nome, setNome] = useState(usuario.nome);
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  async function salvar(ev: FormEvent) {
+    ev.preventDefault();
+    const limpo = nome.trim().replace(/\s+/g, ' ');
+    if (limpo.length < 3) return setErro('Informe o nome completo.');
+    if (limpo === usuario.nome) return onFechar();
+    setSalvando(true);
+    try {
+      await onSalvar(limpo);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <Modal titulo="Editar nome" subtitulo={`Usuário: ${usuario.login}`} largura="pequena" onFechar={onFechar}>
+      <form className="form-visita form-novo-usuario" onSubmit={salvar} noValidate>
+        <label className="campo">
+          <span>Nome completo *</span>
+          <input value={nome} autoFocus maxLength={120} onChange={(e) => setNome(e.target.value)} />
+        </label>
+        {erro && (
+          <p className="msg-erro" role="alert">
+            {erro}
+          </p>
+        )}
+        <div className="acoes-entrada">
+          <button type="button" className="btn" onClick={onFechar} disabled={salvando}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn-primario" disabled={salvando}>
+            <Icone nome="check" tamanho={16} /> {salvando ? 'Salvando...' : 'Salvar'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -55,13 +55,14 @@ describe('Backup', () => {
   it('recusa arquivos que não são backup ou estão corrompidos', () => {
     const arquivo = montarBackup(conteudo(), AGORA, '1.0.0');
     const erro = (t: string) => {
+      let pego: unknown = null;
       try {
         lerBackup(t);
       } catch (e) {
-        expect(e).toBeInstanceOf(ErroBackup);
-        return (e as Error).message;
+        pego = e;
       }
-      throw new Error('deveria ter recusado');
+      expect(pego).toBeInstanceOf(ErroBackup);
+      return (pego as Error).message;
     };
     expect(erro('não é json')).toMatch(/não é um backup válido/);
     expect(erro(texto({ visitas: [] }))).toMatch(/não é um backup do sistema/);

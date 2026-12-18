@@ -4,6 +4,7 @@ import type { Regiao, Visita } from '../types';
 import { gerarId } from '../utils/id';
 import { encontrarRegiao, mesmoBairro, normalizarBairro } from '../utils/regioes';
 import { BairrosCecad } from './BairrosCecad';
+import { Confirmacao } from './Confirmacao';
 import { Select } from './Select';
 
 interface Props {
@@ -28,6 +29,7 @@ export function RegioesView({ regioes, visitas, onAlterar, onIncluirBairro, avis
   const podeEditar = !!onAlterar;
   const alterar = (lista: Regiao[]) => void onAlterar?.(lista);
   const [novaRegiao, setNovaRegiao] = useState('');
+  const [excluindo, setExcluindo] = useState<Regiao | null>(null);
 
   const pendentesPorRegiao = useMemo(() => {
     const mapa = new Map<string, number>();
@@ -75,13 +77,9 @@ export function RegioesView({ regioes, visitas, onAlterar, onIncluirBairro, avis
     return true;
   }
 
-  function excluir(regiao: Regiao) {
-    const pend = pendentesPorRegiao.get(regiao.id) ?? 0;
-    const msg =
-      `Excluir a região "${regiao.nome}"?` +
-      (pend > 0 ? `\n\n${pend} solicitação(ões) pendente(s) ficarão "Sem região".` : '');
-    if (!window.confirm(msg)) return;
-    alterar(regioes.filter((r) => r.id !== regiao.id));
+  async function excluir(regiao: Regiao) {
+    await onAlterar?.(regioes.filter((r) => r.id !== regiao.id));
+    setExcluindo(null);
   }
 
   /** Adiciona bairros a uma região, recusando os que já pertencem a outra. Retorna true se algo foi adicionado. */
@@ -192,12 +190,32 @@ export function RegioesView({ regioes, visitas, onAlterar, onIncluirBairro, avis
               pendentes={pendentesPorRegiao.get(r.id) ?? 0}
               podeEditar={podeEditar}
               onRenomear={(nome) => renomear(r.id, nome)}
-              onExcluir={() => excluir(r)}
+              onExcluir={() => setExcluindo(r)}
               onAdicionar={(texto) => adicionarBairros(r.id, texto)}
               onRemoverBairro={(b) => removerBairro(r.id, b)}
             />
           ))}
         </div>
+      )}
+
+      {excluindo && (
+        <Confirmacao
+          titulo="Excluir a região?"
+          textoConfirmar="Excluir região"
+          textoAguarde="Excluindo..."
+          perigo
+          onConfirmar={() => excluir(excluindo)}
+          onCancelar={() => setExcluindo(null)}
+        >
+          <p>
+            Excluir a região <strong>{excluindo.nome}</strong> e desvincular os {excluindo.bairros.length} bairro(s) dela?
+          </p>
+          {(pendentesPorRegiao.get(excluindo.id) ?? 0) > 0 && (
+            <p className="confirmacao-detalhes">
+              {pendentesPorRegiao.get(excluindo.id)} solicitação(ões) pendente(s) ficarão "Sem região".
+            </p>
+          )}
+        </Confirmacao>
       )}
 
       <BairrosCecad

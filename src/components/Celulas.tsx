@@ -1,4 +1,4 @@
-import { LABEL_CONDICAO, LABEL_DISPENSA, LABEL_MOTIVO } from '../constants';
+import { LABEL_CONDICAO, LABEL_DISPENSA, LABEL_MOTIVO, LABEL_TIPO_CADASTRO } from '../constants';
 import type { ReactNode } from 'react';
 import type { VisitaPriorizada } from '../types';
 import { formatarCPF } from '../utils/cpf';
@@ -14,6 +14,7 @@ export function CelulaPessoa({ v, children }: { v: VisitaPriorizada; children?: 
       <strong className="celula-destaque">{v.nome}</strong>
       <div className="texto-suave nowrap">CPF {formatarCPF(v.cpf)}</div>
       {v.prontuario && <div className="texto-suave nowrap">Prontuário {v.prontuario}</div>}
+      {v.tipoCadastro && <div className="texto-suave nowrap">{LABEL_TIPO_CADASTRO[v.tipoCadastro]}</div>}
       {v.telefones.length > 0 && (
         <ul className="lista-telefones">
           {v.telefones.map((t) => (

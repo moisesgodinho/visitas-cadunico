@@ -62,7 +62,9 @@ export function useDados(eu: Eu, avisar: Avisar) {
   const geracaoRef = useRef(0);
   const sincronizandoRef = useRef(false);
   const avisarRef = useRef(avisar);
-  avisarRef.current = avisar;
+  useEffect(() => {
+    avisarRef.current = avisar;
+  }, [avisar]);
 
   const aplicarVisitas = useCallback((fn: (atual: Visita[]) => Visita[]) => {
     visitasRef.current = fn(visitasRef.current);
@@ -348,7 +350,10 @@ export function useDados(eu: Eu, avisar: Avisar) {
       if (
         podeAlterarGeral &&
         geral &&
-        (c.tentativasParaComunicar !== geral.tentativasParaComunicar || c.orgao !== geral.orgao || c.enderecoPosto !== geral.enderecoPosto)
+        (c.tentativasParaComunicar !== geral.tentativasParaComunicar ||
+          c.orgao !== geral.orgao ||
+          c.enderecoPosto !== geral.enderecoPosto ||
+          c.municipio !== geral.municipio)
       ) {
         const r = await executar(
           () =>
@@ -356,6 +361,7 @@ export function useDados(eu: Eu, avisar: Avisar) {
               tentativasParaComunicar: c.tentativasParaComunicar,
               orgao: c.orgao,
               enderecoPosto: c.enderecoPosto,
+              municipio: c.municipio,
               versao: geral.versao,
             }),
           'Não foi possível salvar as configurações.',
@@ -380,6 +386,7 @@ export function useDados(eu: Eu, avisar: Avisar) {
       tentativasParaComunicar: configGeral?.tentativasParaComunicar ?? CONFIG_PADRAO.tentativasParaComunicar,
       orgao: configGeral?.orgao ?? '',
       enderecoPosto: configGeral?.enderecoPosto ?? '',
+      municipio: configGeral?.municipio ?? '',
       entrevistador,
     }),
     [configGeral, entrevistador],

@@ -4,6 +4,7 @@ import {
   GRUPOS_INSUCESSO,
   LABEL_MOTIVO,
   LABEL_MOTIVO_INSUCESSO,
+  LABEL_TIPO_CADASTRO,
   ORIENTACAO_INSUCESSO,
 } from '../constants';
 import { LIMITE_OUTRO_MOTIVO, LIMITE_TEXTO_CAMPO } from '../types';
@@ -147,6 +148,12 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
               <div>
                 <dt>Prontuário</dt>
                 <dd>{visita.prontuario}</dd>
+              </div>
+            )}
+            {visita.tipoCadastro && (
+              <div>
+                <dt>Tipo de cadastro</dt>
+                <dd>{LABEL_TIPO_CADASTRO[visita.tipoCadastro]}</dd>
               </div>
             )}
             {visita.telefones.length > 0 && (

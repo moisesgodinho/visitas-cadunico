@@ -1,4 +1,4 @@
-import { LABEL_MOTIVO_INSUCESSO } from '../constants';
+import { LABEL_MOTIVO_INSUCESSO, LABEL_TIPO_CADASTRO } from '../constants';
 import type { RegularizacaoDados, StatusVisita, TentativaDados, TentativaSemSucesso, Visita } from '../types';
 import { dateParaISO } from './date';
 import { limparFormulario } from './formularioCampo';
@@ -38,14 +38,14 @@ function soDigitos(valor: unknown, tamanho: number): string {
   return d.length === tamanho ? d : '';
 }
 
-type CamposNovos = 'telefones' | 'prontuario' | 'codigoFamiliar' | 'cep' | 'ultimaAtualizacao' | 'dispensa';
+type CamposNovos = 'telefones' | 'prontuario' | 'tipoCadastro' | 'codigoFamiliar' | 'cep' | 'ultimaAtualizacao' | 'dispensa';
 type VisitaArmazenada = Omit<Visita, CamposNovos> & Partial<Pick<Visita, CamposNovos>> & { visitadoEm?: string };
 
 /**
  * Ajusta dados gravados por versões anteriores: visitas marcadas como Visitado pelo
  * antigo seletor de situação (campo visitadoEm) ganham um registro com os textos vazios;
- * solicitações gravadas antes dos campos de telefones, prontuário, código familiar, CEP, última atualização e
- * dispensa ficam com eles vazios.
+ * solicitações gravadas antes dos campos de telefones, prontuário, tipo de cadastro, código familiar, CEP, última
+ * atualização e dispensa ficam com eles vazios.
  */
 export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
   return lista.map(({ visitadoEm, ...armazenada }) => {
@@ -53,6 +53,7 @@ export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
       ...armazenada,
       telefones: armazenada.telefones ?? [],
       prontuario: armazenada.prontuario ?? '',
+      tipoCadastro: armazenada.tipoCadastro && armazenada.tipoCadastro in LABEL_TIPO_CADASTRO ? armazenada.tipoCadastro : '',
       codigoFamiliar: soDigitos(armazenada.codigoFamiliar, 11),
       cep: soDigitos(armazenada.cep, 8),
       ultimaAtualizacao: armazenada.ultimaAtualizacao ?? '',

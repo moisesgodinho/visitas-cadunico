@@ -124,6 +124,15 @@ describe('Servidor: acesso', () => {
     expect((await admin.req('PUT', `/api/usuarios/${eu.id}`, { perfil: 'TECNICO' })).status).toBe(400);
   });
 
+  it('admin salva o município/UF do Formulário de Campo (vale para todos e vai no backup)', async () => {
+    const atual = (await admin.req('GET', '/api/config')).corpo;
+    const r = await admin.req('PUT', '/api/config', { ...atual, municipio: '  Belo   Horizonte/MG ' });
+    expect(r.status).toBe(200);
+    expect(r.corpo.municipio).toBe('Belo Horizonte/MG');
+    const backup = await (await fetch(base + '/api/backup', { headers: { cookie: admin.cookie } })).json();
+    expect(backup.dados.config.municipio).toBe('Belo Horizonte/MG');
+  });
+
   it('bloqueia após 5 senhas erradas seguidas', async () => {
     const admin = new Cliente();
     await admin.entrar('admin', 'Senha-nova-2026');
@@ -320,5 +329,84 @@ describe('Servidor: solicitações compartilhadas', () => {
       `2 bairros (Bela Vista, Sao Jose) → ${antes.nome}`,
     );
     await admin.req('DELETE', '/api/cecad');
+  });
+
+  it('carga do CECAD atualiza a fila e aponta quem está fora da base', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const criar = async (cpf: string, extra: Partial<VisitaDados>) => {
+      const r = await a.req('POST', '/api/visitas', { dados: { ...dadosNova(cpf), codigoFamiliar: '', cep: '', ...extra } });
+      expect(r.status).toBe(201);
+      return r.corpo as Visita;
+    };
+    const desatualizada = await criar('38172645007', { ultimaAtualizacao: '2023-01-10', dataSolicitacao: '2025-03-01' });
+    const emDia = await criar('47281930550', { ultimaAtualizacao: '2025-09-01', codigoFamiliar: '99999999999' });
+    const futura = await criar('56392017461', { ultimaAtualizacao: '2024-01-01', cep: '30111000' });
+    const fora = await criar('65403182780', { motivo: 'REVISAO_CADASTRAL' });
+    const inclusao = await criar('74516293846', { motivo: 'INCLUSAO' });
+
+    const familia = (codigo: string, ultimaAtualizacao: string, cep: string) => ({
+      codigoFamiliar: codigo,
+      rua: 'RUA A',
+      numero: '1',
+      complemento: '',
+      bairro: 'CENTRO',
+      referencia: '',
+      cep,
+      telefones: [],
+      ultimaAtualizacao,
+      bolsaFamilia: false,
+      rural: false,
+      temPcd: false,
+      nascimentoMaisVelho: '',
+    });
+    const baseCecad = {
+      referencia: '2025-10-31',
+      familias: [
+        familia('00000000011', '2025-06-10', '30140000'),
+        familia('00000000022', '2025-02-01', '30150000'),
+        familia('00000000033', '2999-01-01', ''),
+      ],
+      pessoas: [
+        { cpf: '38172645007', nome: 'PESSOA A', codigoFamiliar: '00000000011' },
+        { cpf: '47281930550', nome: 'PESSOA B', codigoFamiliar: '00000000022' },
+        { cpf: '56392017461', nome: 'PESSOA C', codigoFamiliar: '00000000033' },
+      ],
+    };
+    const carga = await admin.req('PUT', '/api/cecad', baseCecad);
+    expect(carga.status).toBe(200);
+    // A: data mais nova, código e CEP; B: só o CEP (data e código já estavam); C: só o código (data no futuro não vale).
+    expect(carga.corpo.filaAtualizada).toBe(3);
+
+    const lista = ((await a.req('GET', '/api/dados')).corpo as DadosIniciais).visitas;
+    const ver = (id: string) => lista.find((v) => v.id === id)!;
+    expect(ver(desatualizada.id)).toMatchObject({
+      ultimaAtualizacao: '2025-06-10',
+      codigoFamiliar: '00000000011',
+      cep: '30140000',
+      versao: desatualizada.versao! + 1,
+      atualizadoPor: 'Admin Teste',
+    });
+    expect(ver(emDia.id)).toMatchObject({ ultimaAtualizacao: '2025-09-01', codigoFamiliar: '99999999999', cep: '30150000' });
+    expect(ver(futura.id)).toMatchObject({ ultimaAtualizacao: '2024-01-01', codigoFamiliar: '00000000033', cep: '30111000' });
+    expect(ver(fora.id).versao).toBe(fora.versao);
+
+    const cruzamento = (await a.req('GET', '/api/cecad/fila')).corpo;
+    expect(cruzamento.situacao.referencia).toBe('2025-10-31');
+    expect(cruzamento.foraDaBase).toContain(fora.id);
+    expect(cruzamento.foraDaBase).not.toContain(inclusao.id);
+    expect(cruzamento.foraDaBase).not.toContain(desatualizada.id);
+    expect(JSON.stringify(cruzamento)).not.toContain('PESSOA');
+
+    const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string; detalhe: string }[];
+    expect(atividades.find((x) => x.acao === 'Atualizou a fila pela base do CECAD')?.detalhe).toBe(
+      '3 solicitação(ões): 1 com a data da última atualização cadastral, 2 com código familiar, 2 com CEP',
+    );
+
+    // Carregar de novo a mesma base não muda nada.
+    expect((await admin.req('PUT', '/api/cecad', baseCecad)).corpo.filaAtualizada).toBe(0);
+    await admin.req('DELETE', '/api/cecad');
+    expect((await a.req('GET', '/api/cecad/fila')).corpo).toEqual({ situacao: null, foraDaBase: [] });
+    for (const v of [desatualizada, emDia, futura, fora, inclusao]) await a.req('DELETE', `/api/visitas/${v.id}`);
   });
 });

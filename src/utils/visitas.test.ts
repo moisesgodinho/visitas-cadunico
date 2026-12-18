@@ -5,6 +5,7 @@ import type { FormularioCampo, Visita } from '../types';
 import { criarBusca } from './filtros';
 import { mesesComRegistros, nomeDoMes, resumirMes } from './resumoMensal';
 import { descreverTelefones, formatarTelefone, validarTelefone } from './telefone';
+import { campoInvalidoVisita } from './validacaoVisita';
 import { comStatus, descreverTentativa, normalizarVisitas, registrarTentativa, regularizarVisita } from './visitas';
 
 const base = criarVisitasExemplo(new Date(2026, 11, 15)).find((v) => v.status === 'PENDENTE')!;
@@ -147,6 +148,21 @@ describe('Telefones e prontuário', () => {
     const [v] = normalizarVisitas([antiga]);
     expect(v.telefones).toEqual([]);
     expect(v.prontuario).toBe('');
+  });
+
+  it('tipo de cadastro: vazio em dados antigos; valor desconhecido é descartado; campo validado', () => {
+    const { tipoCadastro: _t, ...antiga } = criarVisitasExemplo()[0];
+    const [semCampo, transferencia, estranho] = normalizarVisitas([
+      antiga,
+      { ...antiga, tipoCadastro: 'TRANSFERENCIA' },
+      { ...antiga, tipoCadastro: 'OUTRO' as never },
+    ]);
+    expect([semCampo.tipoCadastro, transferencia.tipoCadastro, estranho.tipoCadastro]).toEqual(['', 'TRANSFERENCIA', '']);
+    const bruta = antiga as unknown as Record<string, unknown>;
+    expect(campoInvalidoVisita({ ...bruta, tipoCadastro: 'NOVO' })).toBeNull();
+    expect(campoInvalidoVisita({ ...bruta, tipoCadastro: '' })).toBeNull();
+    expect(campoInvalidoVisita(bruta)).toBeNull();
+    expect(campoInvalidoVisita({ ...bruta, tipoCadastro: 'OUTRO' })).toBe('tipoCadastro');
   });
 
   it('código familiar e CEP: vazios em dados antigos; valores fora do formato são descartados', () => {

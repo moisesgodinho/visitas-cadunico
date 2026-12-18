@@ -9,6 +9,7 @@ import { criarApp, enderecosNaRede } from './app';
 import { agendarBackups } from './backupAutomatico';
 import { abrirBanco } from './banco';
 import { importarBackup } from './dados';
+import { registrarEmArquivo } from './registro';
 import { buscarPorLogin, criarUsuario, limparSessoesVencidas, redefinirSenha } from './usuarios';
 
 declare const __APP_VERSION__: string;
@@ -24,6 +25,9 @@ const argumentos = process.argv.slice(2);
 const posPorta = argumentos.indexOf('--porta');
 const portaArg = posPorta >= 0 ? argumentos.splice(posPorta, 2)[1] : undefined;
 const PORTA = Number(portaArg ?? process.env.PORTA ?? 8080);
+/** Opção --log ARQUIVO: mensagens do servidor num arquivo com tamanho limitado (início automático). */
+const posLog = argumentos.indexOf('--log');
+const ARQUIVO_LOG = posLog >= 0 ? argumentos.splice(posLog, 2)[1] : undefined;
 const ENDERECO = process.env.ENDERECO ?? '0.0.0.0';
 
 function abrir() {
@@ -40,7 +44,7 @@ Uso:
   node servidor.mjs redefinir-senha LOGIN     gera nova senha provisória (ex.: admin esqueceu a senha)
   node servidor.mjs carregar-exemplos         carrega dados de exemplo (somente para testes)
 
-Opções: --porta N
+Opções: --porta N, --log ARQUIVO (mensagens num arquivo de até 5 MB; os 3 anteriores ficam como .1, .2 e .3)
 Variáveis: PORTA (padrão 8080), PASTA_DADOS (padrão ${join(RAIZ, 'dados')})`);
 }
 
@@ -119,6 +123,7 @@ async function principal() {
   }
 
   // ---------- Servidor ----------
+  if (ARQUIVO_LOG) registrarEmArquivo(resolve(ARQUIVO_LOG));
   const db = abrir();
   const pastaSite = join(RAIZ, 'dist');
   const temSite = existsSync(join(pastaSite, 'index.html'));
@@ -148,6 +153,7 @@ async function principal() {
   servidor.listen(PORTA, ENDERECO, () => {
     const semUsuarios = (db.prepare('SELECT COUNT(*) AS n FROM usuarios').get() as { n: number }).n === 0;
     console.log(`\nVisitas Domiciliares · CadÚnico ${VERSAO}`);
+    console.log(`Iniciado em ${new Date().toLocaleString('pt-BR')}`);
     console.log(`Dados em: ${PASTA_DADOS}`);
     if (!temSite) console.log('(site não encontrado em dist/: rode "npm run build" ou use o Vite em desenvolvimento)');
     console.log('\nA equipe pode abrir o sistema em:');

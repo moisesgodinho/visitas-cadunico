@@ -8,6 +8,7 @@ import type {
   NivelPrioridade,
   StatusBeneficio,
   StatusVisita,
+  TipoCadastro,
 } from './types';
 
 interface Opcao<T extends string> {
@@ -48,6 +49,12 @@ export const STATUS_VISITA: { value: StatusVisita; label: string }[] = [
   { value: 'VISITADO', label: 'Visitado' },
 ];
 
+export const TIPOS_CADASTRO: { value: TipoCadastro; label: string }[] = [
+  { value: 'NOVO', label: 'Cadastro novo' },
+  { value: 'ATUALIZACAO', label: 'Atualização' },
+  { value: 'TRANSFERENCIA', label: 'Transferência' },
+];
+
 export const NIVEIS: { value: NivelPrioridade; label: string }[] = [
   { value: 'ALTA', label: 'Alta' },
   { value: 'MEDIA', label: 'Média' },
@@ -70,6 +77,7 @@ function mapa<T extends string>(lista: { value: T; label: string }[]): Record<T,
 }
 
 export const LABEL_MOTIVO = mapa(MOTIVOS);
+export const LABEL_TIPO_CADASTRO = mapa(TIPOS_CADASTRO);
 export const LABEL_CONDICAO = mapa(CONDICOES);
 export const LABEL_STATUS_BENEFICIO = mapa(STATUS_BENEFICIO);
 export const LABEL_STATUS_VISITA = mapa(STATUS_VISITA);

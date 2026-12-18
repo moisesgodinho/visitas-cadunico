@@ -124,6 +124,7 @@ const CAMPOS = {
   endereco: depoisDoRotulo(0, 127.16, 671.86, 683.14, 667.9),
   complemento: depoisDoRotulo(0, 154.52, 656.62, 667.9, 652.66),
   cep: depoisDoRotulo(0, 85.27, 641.38, 652.66, 637.3),
+  municipio: depoisDoRotulo(0, 145.02, 626.14, 637.3, 622.54),
   telefone: depoisDoRotulo(0, 123.82, 611.38, 622.54, 607.78),
   // "2.5 [] OUTRO(S). QUAL(IS)?": sem borda logo acima; o limite de cima é o espaço livre abaixo do 2.4.
   outroMotivo: depoisDoRotulo(0, 190.1, 428.93, 443, 425.33),
@@ -171,6 +172,7 @@ export function montarPreenchimento(v: VisitaPriorizada, config: Configuracao): 
     { tipo: 'texto', posicao: CAMPOS.endereco, valor: endereco },
     { tipo: 'texto', posicao: CAMPOS.complemento, valor: v.complemento },
     { tipo: 'texto', posicao: CAMPOS.cep, valor: v.cep ? formatarCep(v.cep) : '' },
+    { tipo: 'texto', posicao: CAMPOS.municipio, valor: config.municipio ?? '' },
     { tipo: 'texto', posicao: CAMPOS.telefone, valor: descreverTelefones(v.telefones) },
     ...sugestao.motivosDomicilio.map((m): CampoMarca => ({ tipo: 'marca', posicao: MARCAS_ITEM_2[m] })),
     { tipo: 'texto', posicao: CAMPOS.outroMotivo, valor: sugestao.outroMotivoDomicilio },

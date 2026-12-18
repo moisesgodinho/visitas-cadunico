@@ -578,7 +578,12 @@ select {
 
 .grade-contato {
   margin-top: 16px;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.6fr) minmax(0, 1.6fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grade-telefones {
+  margin-top: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .linha-telefone {
@@ -2903,6 +2908,7 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
   .grade-3,
   .grade-4,
   .grade-contato,
+  .grade-telefones,
   .lista-checks,
   .grupos-insucesso,
   .indicadores,
@@ -3028,4 +3034,60 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
 .tabela-bairros .regiao-atual {
   color: var(--sucesso-escuro);
   font-weight: 600;
+}
+
+.campo-municipio {
+  max-width: 420px;
+}
+
+.completar-cecad {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 14px;
+}
+
+.completar-cecad .dica-campo {
+  margin: 0;
+}
+
+/* ---------- Fila cruzada com a base do CECAD ---------- */
+
+.cartao-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  margin-bottom: 18px;
+  border-left: 5px solid var(--azul);
+  background: var(--azul-claro);
+  border-radius: var(--raio);
+  color: var(--azul-escuro);
+}
+
+.cartao-info .cartao-alerta-texto span {
+  color: var(--texto);
+}
+
+.selo-cecad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 4px 10px;
+  border-radius: var(--raio);
+  font-size: 0.85rem;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.selo-cecad.atualizado {
+  background: var(--azul-claro);
+  color: var(--azul-escuro);
+}
+
+.selo-cecad.fora {
+  background: var(--media-fundo);
+  color: var(--media);
 }

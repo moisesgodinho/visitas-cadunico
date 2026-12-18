@@ -28,6 +28,7 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
   const [entrevistador, setEntrevistador] = useState<Entrevistador>(config.entrevistador);
   const [orgao, setOrgao] = useState(config.orgao);
   const [endereco, setEndereco] = useState(config.enderecoPosto);
+  const [municipio, setMunicipio] = useState(config.municipio);
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
@@ -54,6 +55,7 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
       : entrevistador,
     orgao: orgao.trim(),
     enderecoPosto: endereco.trim(),
+    municipio: municipio.trim().replace(/\s+/g, ' '),
   });
 
   async function salvar(ev: FormEvent) {
@@ -125,6 +127,22 @@ export function ConfigView({ config, podeAlterarGeral, onSalvar, avisar }: Props
           onChange={(m) => setEntrevistador((r) => ({ ...r, ...m }))}
           erros={mostrar ? errosEntrevistador : {}}
         />
+      </fieldset>
+
+      <fieldset>
+        <legend>Município (item 1.7 do Formulário de Campo)</legend>
+        <p className="dica-campo">Sai impresso em todos os Formulários de Campo.</p>
+        {avisoAdmin}
+        <label className="campo campo-municipio">
+          <span>Município/UF</span>
+          <input
+            value={municipio}
+            onChange={(e) => setMunicipio(e.target.value.slice(0, 80))}
+            placeholder="Ex.: Belo Horizonte/MG"
+            maxLength={80}
+            disabled={somenteLeitura}
+          />
+        </label>
       </fieldset>
 
       <fieldset>

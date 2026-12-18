@@ -6,6 +6,7 @@ import {
   LABEL_NIVEL,
   LABEL_STATUS_BENEFICIO,
   LABEL_STATUS_VISITA,
+  LABEL_TIPO_CADASTRO,
 } from '../constants';
 import type { NivelPrioridade, VisitaPriorizada } from '../types';
 import { formatarCPF } from './cpf';
@@ -27,6 +28,7 @@ const COLUNAS: Coluna[] = [
   { titulo: 'Nome Completo', largura: 30, valor: (v) => v.nome },
   { titulo: 'CPF', largura: 15, valor: (v) => formatarCPF(v.cpf), centralizar: true },
   { titulo: 'Nº Prontuário', largura: 13, valor: (v) => v.prontuario, centralizar: true },
+  { titulo: 'Tipo de Cadastro', largura: 15, valor: (v) => (v.tipoCadastro ? LABEL_TIPO_CADASTRO[v.tipoCadastro] : ''), centralizar: true },
   { titulo: 'Telefones', largura: 26, valor: (v) => descreverTelefones(v.telefones) },
   { titulo: 'Região', largura: 22, valor: (v) => v.regiao?.nome ?? 'Sem região' },
   { titulo: 'Bairro', largura: 20, valor: (v) => v.bairro },
