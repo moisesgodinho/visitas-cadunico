@@ -13,6 +13,12 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - Os campos de texto aceitam só **maiúsculas sem acentos**, no padrão do Cadastro Único: o que é digitado (ou vem
   da base do CECAD) é convertido na hora ("Conceição" → "CONCEICAO"); uma solicitação antiga fica convertida quando é
   aberta e salva. Ficam de fora usuário, senha, e-mail e as buscas.
+- As datas do formulário têm **calendário** (clique no campo ou no ícone; também dá para digitar). A data da
+  solicitação vem em branco na solicitação nova e não pode ser futura.
+- O nome da rua tem **sugestões** com as ruas já usadas nas solicitações e as da base do CECAD; escolher uma preenche
+  tipo, bairro e **CEP**. Digitando a rua por inteiro, o CEP entra sozinho quando não há dúvida (ruas de mesmo nome são
+  distinguidas pelo tipo e pelo bairro; com CEPs diferentes na mesma rua e bairro, vale o mais usado). O CEP digitado à
+  mão não é trocado. Do CECAD, o navegador recebe só rua, bairro e CEP, sem número nem dados das famílias.
 - O endereço tem o **tipo de logradouro** (RUA, AVENIDA, TRAVESSA... com sugestões, ou digitado) separado do nome.
   Nas solicitações antigas o tipo estava junto com o nome; ao abrir para editar, ele vai para o campo próprio.
 - Campos opcionais de **tipo de cadastro** (cadastro novo, atualização ou transferência; aparece na fila, nas

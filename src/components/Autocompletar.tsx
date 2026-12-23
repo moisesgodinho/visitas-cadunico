@@ -6,6 +6,10 @@ import { Icone } from './Icone';
 
 export interface Sugestao {
   value: string;
+  /** Identifica a sugestão quando há mais de uma com o mesmo valor (ex.: ruas de mesmo nome em bairros diferentes). */
+  id?: string;
+  /** Texto mostrado (e também pesquisado) no lugar do valor, com o detalhe na linha de baixo. */
+  rotulo?: string;
   /** Texto secundário mostrado à direita da sugestão (ex.: a região do bairro). */
   detalhe?: string;
 }
@@ -18,6 +22,10 @@ interface Props {
   placeholder?: string;
   /** Digitação em maiúsculas e sem acentos (padrão do Cadastro Único). */
   maiusculo?: boolean;
+  /** Máximo de sugestões mostradas de uma vez. */
+  limite?: number;
+  /** Chamado ao escolher uma sugestão, no lugar de `onChange` (para preencher também outros campos). */
+  onEscolher?: (sugestao: Sugestao) => void;
 }
 
 /** Sugestões que contêm o texto digitado (sem diferenciar acentos), com as que começam por ele primeiro. */
@@ -28,8 +36,9 @@ function filtrar(sugestoes: Sugestao[], texto: string): Sugestao[] {
   const contem: Sugestao[] = [];
   for (const s of sugestoes) {
     const nome = normalizarBairro(s.value);
-    if (nome.startsWith(alvo)) comecam.push(s);
-    else if (nome.includes(alvo)) contem.push(s);
+    const rotulo = s.rotulo ? normalizarBairro(s.rotulo) : nome;
+    if (nome.startsWith(alvo) || rotulo.startsWith(alvo)) comecam.push(s);
+    else if (nome.includes(alvo) || rotulo.includes(alvo)) contem.push(s);
   }
   return [...comecam, ...contem];
 }
@@ -38,7 +47,16 @@ function filtrar(sugestoes: Sugestao[], texto: string): Sugestao[] {
  * Campo de texto com lista de sugestões no padrão visual gov.br (mesmo visual do Select).
  * Aceita qualquer texto: as sugestões só ajudam a escolher uma grafia já cadastrada.
  */
-export function Autocompletar({ id, value, onChange, sugestoes, placeholder, maiusculo = false }: Props) {
+export function Autocompletar({
+  id,
+  value,
+  onChange,
+  sugestoes,
+  placeholder,
+  maiusculo = false,
+  limite = Infinity,
+  onEscolher,
+}: Props) {
   const uid = useId();
   const idLista = `${uid}-lista`;
   const raiz = useRef<HTMLDivElement>(null);
@@ -48,8 +66,11 @@ export function Autocompletar({ id, value, onChange, sugestoes, placeholder, mai
   const [ativo, setAtivo] = useState(-1);
   const [paraCima, setParaCima] = useState(false);
 
-  const filtradas = useMemo(() => filtrar(sugestoes, value), [sugestoes, value]);
-  const visivel = aberto && filtradas.length > 0;
+  const filtradas = useMemo(
+    () => (aberto ? filtrar(sugestoes, value).slice(0, limite) : []),
+    [aberto, sugestoes, value, limite],
+  );
+  const visivel = filtradas.length > 0;
 
   function abrir() {
     setAtivo(-1);
@@ -58,7 +79,7 @@ export function Autocompletar({ id, value, onChange, sugestoes, placeholder, mai
 
   function escolher(i: number) {
     const s = filtradas[i];
-    if (s) onChange(s.value);
+    if (s) (onEscolher ?? ((x: Sugestao) => onChange(x.value)))(s);
     setAberto(false);
   }
 
@@ -151,11 +172,11 @@ export function Autocompletar({ id, value, onChange, sugestoes, placeholder, mai
         <ul ref={lista} id={idLista} role="listbox" className="select-lista">
           {filtradas.map((s, i) => (
             <li
-              key={s.value}
+              key={s.id ?? s.value}
               id={`${uid}-${i}`}
               role="option"
               aria-selected={i === ativo}
-              className={`select-opcao${i === ativo ? ' ativa' : ''}`}
+              className={`select-opcao${s.rotulo ? ' duas-linhas' : ''}${i === ativo ? ' ativa' : ''}`}
               onMouseEnter={() => setAtivo(i)}
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
@@ -163,7 +184,7 @@ export function Autocompletar({ id, value, onChange, sugestoes, placeholder, mai
                 escolher(i);
               }}
             >
-              <span className="select-opcao-texto">{s.value}</span>
+              <span className="select-opcao-texto">{s.rotulo ?? s.value}</span>
               {s.detalhe && <small className="select-opcao-detalhe">{s.detalhe}</small>}
             </li>
           ))}

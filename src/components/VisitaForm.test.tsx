@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConsultaCecad, SituacaoCecad } from '../api/tipos';
 import { criarVisitasExemplo } from '../data/mocks';
@@ -43,7 +44,7 @@ const encontrada = (cpf: string): ConsultaCecad => ({
 
 const EXEMPLO = criarVisitasExemplo(new Date(2026, 11, 15))[0];
 
-function abrir(modo: 'novo' | 'editar', inicial?: Visita) {
+function abrir(modo: 'novo' | 'editar', inicial?: Visita, extra: Partial<ComponentProps<typeof VisitaForm>> = {}) {
   const onSalvar = vi.fn();
   render(
     <VisitaForm
@@ -55,6 +56,7 @@ function abrir(modo: 'novo' | 'editar', inicial?: Visita) {
       onFechar={vi.fn()}
       onIncluirBairro={vi.fn()}
       onAbrirExistente={vi.fn()}
+      {...extra}
     />,
   );
   return onSalvar;
@@ -130,6 +132,84 @@ describe('VisitaForm com a base do CECAD', () => {
     api.mockResolvedValueOnce({ situacao: null, pessoa: null, familia: null });
     await usuario.click(botao);
     expect(await screen.findByText(/Nenhuma base do CECAD carregada/)).toBeTruthy();
+  });
+});
+
+describe('VisitaForm: data, sugestão de ruas e CEP', () => {
+  const ruasCecad = [
+    { tipoLogradouro: 'RUA', rua: 'DAS PALMEIRAS', bairro: 'CENTRO', cep: '30110000', total: 9 },
+    { tipoLogradouro: 'RUA', rua: 'DAS PALMEIRAS', bairro: 'VILA NOVA', cep: '30220000', total: 2 },
+    { tipoLogradouro: 'AVENIDA', rua: 'PALMARES', bairro: 'CENTRO', cep: '30130000', total: 1 },
+  ];
+  // Rua que só existe numa solicitação já cadastrada.
+  const visitas: Visita[] = [{ ...EXEMPLO, id: 'outra', cpf: '', tipoLogradouro: 'TRAVESSA', rua: 'PALHA', bairro: 'CENTRO', cep: '30140000' }];
+  const opcoes = () => screen.queryAllByRole('option').map((o) => o.textContent);
+
+  it('a data da solicitação nova vem em branco e é obrigatória; na edição, vem a gravada', async () => {
+    const usuario = userEvent.setup();
+    const onSalvar = abrir('novo');
+    expect(campo(/Data da solicitação/).value).toBe('');
+    await usuario.click(screen.getByRole('button', { name: /Cadastrar na fila/ }));
+    expect(screen.getByText('Informe a data da solicitação.')).toBeTruthy();
+    expect(onSalvar).not.toHaveBeenCalled();
+    cleanup();
+    abrir('editar', { ...EXEMPLO, dataSolicitacao: '2026-12-01' });
+    expect(campo(/Data da solicitação/).value).toBe('01/12/2026');
+  });
+
+  it('sugere ruas do CECAD e das solicitações; escolher preenche tipo, bairro e CEP', async () => {
+    const usuario = userEvent.setup();
+    abrir('novo', undefined, { ruasCecad, visitas });
+    await usuario.type(campo(/Nome da rua/), 'pal');
+    expect(opcoes()).toEqual([
+      'TRAVESSA PALHACENTRO · CEP 30140-000',
+      'AVENIDA PALMARESCENTRO · CEP 30130-000',
+      'RUA DAS PALMEIRASCENTRO · CEP 30110-000',
+      'RUA DAS PALMEIRASVILA NOVA · CEP 30220-000',
+    ]);
+    await usuario.click(screen.getByRole('option', { name: /PALMEIRAS.*VILA NOVA/ }));
+    expect(campo(/Tipo de logradouro/).value).toBe('RUA');
+    expect(campo(/Nome da rua/).value).toBe('DAS PALMEIRAS');
+    expect(campo(/^Bairro/).value).toBe('VILA NOVA');
+    expect(campo(/^CEP/).value).toBe('30220-000');
+    expect(screen.getByText('Preenchido pela rua')).toBeTruthy();
+    // Outra rua: o CEP acompanha.
+    await usuario.clear(campo(/Nome da rua/));
+    expect(campo(/^CEP/).value).toBe('');
+    await usuario.type(campo(/Nome da rua/), 'travessa');
+    await usuario.click(screen.getByRole('option', { name: /PALHA/ }));
+    expect(campo(/^CEP/).value).toBe('30140-000');
+  });
+
+  it('digitando a rua inteira, o CEP entra quando não há dúvida; o CEP digitado à mão não é trocado', async () => {
+    const usuario = userEvent.setup();
+    abrir('novo', undefined, { ruasCecad, visitas });
+    await usuario.type(campo(/Nome da rua/), 'das palmeiras');
+    expect(campo(/^CEP/).value).toBe(''); // dois bairros, dois CEPs
+    await usuario.type(campo(/^Bairro/), 'centro');
+    expect(campo(/^CEP/).value).toBe('30110-000');
+    await usuario.clear(campo(/^CEP/));
+    await usuario.type(campo(/^CEP/), '30999000');
+    await usuario.clear(campo(/Nome da rua/));
+    await usuario.type(campo(/Nome da rua/), 'palmares');
+    expect(campo(/^CEP/).value).toBe('30999-000');
+  });
+
+  it('edição: mantém o CEP gravado enquanto o endereço é o mesmo; mudando, usa o da rua ou avisa', async () => {
+    const usuario = userEvent.setup();
+    const inicial = { ...EXEMPLO, tipoLogradouro: 'RUA', rua: 'DAS PALMEIRAS', bairro: 'CENTRO', cep: '30110555' };
+    const onSalvar = abrir('editar', inicial, { ruasCecad });
+    expect(campo(/^CEP/).value).toBe('30110-555');
+    await usuario.type(campo(/Nome da rua/), ' X');
+    expect(campo(/^CEP/).value).toBe('30110-555');
+    expect(screen.getByText('O endereço mudou: confira o CEP.')).toBeTruthy();
+    await usuario.clear(campo(/Nome da rua/));
+    await usuario.type(campo(/Nome da rua/), 'palmares');
+    await usuario.click(screen.getByRole('option', { name: /PALMARES/ }));
+    await usuario.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSalvar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoLogradouro: 'AVENIDA', rua: 'PALMARES', bairro: 'CENTRO', cep: '30130000' }),
+    );
   });
 });
 

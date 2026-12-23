@@ -4,7 +4,15 @@ import type { InfoServidor } from '../src/api/tipos';
 import { CABECALHO_API } from '../src/api/tipos';
 import { listarBackups } from './backupAutomatico';
 import type { Banco } from './banco';
-import { carregarCecad, consultarCecad, filaNoCecad, lerSituacaoCecad, listarBairrosCecad, removerCecad } from './cecad';
+import {
+  carregarCecad,
+  consultarCecad,
+  filaNoCecad,
+  lerSituacaoCecad,
+  listarBairrosCecad,
+  listarRuasCecad,
+  removerCecad,
+} from './cecad';
 import {
   atualizarVisitas,
   criarVisita,
@@ -164,6 +172,7 @@ export function criarApp(op: OpcoesApp) {
   // ---------- Base do CECAD (pré-preenchimento pelo CPF) ----------
   rota('GET', '/api/cecad', 'logado', ({ res }) => enviarJson(res, 200, lerSituacaoCecad(db)));
   rota('GET', '/api/cecad/bairros', 'logado', ({ res }) => enviarJson(res, 200, listarBairrosCecad(db)));
+  rota('GET', '/api/cecad/ruas', 'logado', ({ res }) => enviarJson(res, 200, listarRuasCecad(db)));
   rota('GET', '/api/cecad/fila', 'logado', ({ res }) => enviarJson(res, 200, filaNoCecad(db)));
   rota('GET', '/api/cecad/(\\d{11})', 'logado', ({ res, params }) => enviarJson(res, 200, consultarCecad(db, params[0])));
   rota('PUT', '/api/cecad', 'admin', async ({ req, res, usuario }) => {

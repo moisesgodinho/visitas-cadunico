@@ -3,6 +3,8 @@ import type { FamiliaCecad } from '../src/utils/cecad';
 import { ErroBaseCecad, validarBaseCecad } from '../src/utils/cecad';
 import { hojeISO, isoParaBR } from '../src/utils/date';
 import { normalizarBairro } from '../src/utils/regioes';
+import type { EnderecoUsado, RuaConhecida } from '../src/utils/ruas';
+import { agruparRuas } from '../src/utils/ruas';
 import type { Banco } from './banco';
 import { transacao } from './banco';
 import type { CecadDoCpf } from './dados';
@@ -120,6 +122,21 @@ export function listarBairrosCecad(db: Banco): BairrosCecad {
 /** Quanto a grafia informa além de letras maiúsculas sem acento. */
 function riqueza(nome: string): number {
   return (nome !== nome.toUpperCase() ? 2 : 0) + (nome !== nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '') ? 1 : 0);
+}
+
+/**
+ * Ruas da base com bairro e CEP, para sugerir no endereço da solicitação. Vão só os nomes das ruas: nada de número,
+ * complemento, pessoas ou famílias.
+ */
+export function listarRuasCecad(db: Banco): RuaConhecida[] {
+  const linhas = db
+    .prepare(
+      `SELECT json_extract(dados, '$.tipoLogradouro') AS tipoLogradouro, json_extract(dados, '$.rua') AS rua,
+              json_extract(dados, '$.bairro') AS bairro, json_extract(dados, '$.cep') AS cep, COUNT(*) AS total
+         FROM cecad_familias GROUP BY 1, 2, 3, 4`,
+    )
+    .all() as unknown as EnderecoUsado[];
+  return agruparRuas(linhas);
 }
 
 /** Solicitações abertas cujo CPF não está na base (para o aviso na fila). Só ids: nada além do que a fila já tem. */

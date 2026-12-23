@@ -1038,6 +1038,203 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
   font-size: 0.78rem;
 }
 
+.select-opcao.duas-linhas {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+}
+
+.select-opcao.duas-linhas .select-opcao-detalhe {
+  margin-left: 0;
+}
+
+/* Campo de data com calendário (CampoData), no padrão gov.br */
+
+.entrada-data {
+  position: relative;
+  width: 100%;
+}
+
+.campo .entrada-data > input {
+  padding-right: 42px;
+}
+
+.entrada-data-icone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--azul);
+  cursor: pointer;
+}
+
+.calendario {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  width: 308px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 10px 10px;
+  border-radius: 0 0 var(--raio) var(--raio);
+  background: var(--branco);
+  box-shadow: 0 3px 8px rgb(51 51 51 / 0.24);
+}
+
+.entrada-data.a-direita .calendario {
+  left: auto;
+  right: 0;
+}
+
+.entrada-data.para-cima .calendario {
+  top: auto;
+  bottom: calc(100% + 4px);
+  border-radius: var(--raio) var(--raio) 0 0;
+  box-shadow: 0 -3px 8px rgb(51 51 51 / 0.24);
+}
+
+/* Celular: ocupa a largura do bloco do formulário, sem passar das bordas. */
+@media (max-width: 480px) {
+  .calendario,
+  .entrada-data.a-direita .calendario {
+    left: -20px;
+    right: -20px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+.calendario-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--azul);
+}
+
+.calendario-seta {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--azul);
+  cursor: pointer;
+}
+
+.calendario-mes {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.calendario-mes svg {
+  position: absolute;
+  right: 2px;
+  pointer-events: none;
+}
+
+.campo .calendario-mes select {
+  appearance: none;
+  width: auto;
+  height: 32px;
+  padding: 0 22px 0 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--azul);
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.campo .calendario-mes option {
+  color: var(--texto);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.campo .calendario input.calendario-ano {
+  width: 84px;
+  height: 28px;
+  padding: 0 8px;
+  border-color: var(--borda);
+  background: var(--branco);
+  color: var(--azul);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.calendario-dias {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+  row-gap: 4px;
+}
+
+.calendario-semana {
+  padding: 4px 0;
+  font-size: 0.9rem;
+}
+
+.calendario-dia {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--azul);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calendario-dia.vizinho {
+  color: #6f8fc9;
+  font-weight: 400;
+}
+
+.calendario-dia.hoje {
+  background: #fdeee4;
+  color: var(--alerta);
+}
+
+.calendario-dia:hover:not(:disabled),
+.calendario-seta:hover:not(:disabled) {
+  background: var(--azul-claro);
+}
+
+.calendario-dia.escolhido,
+.calendario-dia.escolhido:hover:not(:disabled) {
+  background: #c5d4eb;
+  color: var(--azul-escuro);
+}
+
+.calendario-dia:focus-visible,
+.calendario-seta:focus-visible,
+.entrada-data-icone:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 1px;
+}
+
+.calendario-dia:disabled,
+.calendario-seta:disabled {
+  color: #b3b3b3;
+  font-weight: 400;
+  cursor: not-allowed;
+}
+
 .incluir-bairro {
   display: flex;
   align-items: center;

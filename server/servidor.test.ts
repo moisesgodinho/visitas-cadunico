@@ -321,6 +321,7 @@ describe('Servidor: solicitações compartilhadas', () => {
       ],
     };
     expect((await a.req('GET', '/api/cecad/bairros')).corpo).toEqual({ situacao: null, bairros: [], semBairro: 0 });
+    expect((await a.req('GET', '/api/cecad/ruas')).corpo).toEqual([]);
     expect((await admin.req('PUT', '/api/cecad', base)).status).toBe(200);
     const r = (await a.req('GET', '/api/cecad/bairros')).corpo;
     expect(r.bairros).toEqual([{ nome: 'São José', familias: 2 }]);
@@ -342,6 +343,42 @@ describe('Servidor: solicitações compartilhadas', () => {
     expect(atividades.find((x) => x.acao === 'Incluiu bairros em região')?.detalhe).toBe(
       `2 bairros (Bela Vista, Sao Jose) → ${antes.nome}`,
     );
+    await admin.req('DELETE', '/api/cecad');
+  });
+
+  it('ruas da base do CECAD: só rua, bairro e CEP, sem nada das famílias', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    const familia = (codigo: string, endereco: { tipoLogradouro?: string; rua: string; cep: string }) => ({
+      codigoFamiliar: codigo,
+      numero: '987',
+      complemento: 'FUNDOS',
+      bairro: 'CENTRO',
+      referencia: 'PERTO DA PRACA',
+      telefones: [],
+      ultimaAtualizacao: '',
+      bolsaFamilia: false,
+      rural: false,
+      temPcd: false,
+      nascimentoMaisVelho: '',
+      ...endereco,
+    });
+    const base = {
+      referencia: '',
+      familias: [
+        familia('00000000001', { tipoLogradouro: 'RUA', rua: 'DAS FLORES', cep: '30110000' }),
+        // Base carregada antes do campo de tipo.
+        familia('00000000002', { rua: 'RUA DAS FLORES', cep: '30110000' }),
+        familia('00000000003', { tipoLogradouro: 'AVENIDA', rua: 'BRASIL', cep: '' }),
+      ],
+      pessoas: [{ cpf: '11144477735', nome: 'PESSOA UM', codigoFamiliar: '00000000001' }],
+    };
+    expect((await admin.req('PUT', '/api/cecad', base)).status).toBe(200);
+    expect((await a.req('GET', '/api/cecad/ruas')).corpo).toEqual([
+      { tipoLogradouro: 'RUA', rua: 'DAS FLORES', bairro: 'CENTRO', cep: '30110000', total: 2 },
+      { tipoLogradouro: 'AVENIDA', rua: 'BRASIL', bairro: 'CENTRO', cep: '', total: 1 },
+    ]);
+    expect((await new Cliente().req('GET', '/api/cecad/ruas')).status).toBe(401);
     await admin.req('DELETE', '/api/cecad');
   });
 

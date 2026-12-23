@@ -28,10 +28,13 @@ import { mesReferencia, preencherComCecad } from '../utils/cecad';
 import { formatarCep } from '../utils/cep';
 import { formatarCPF, somenteDigitos, validarCPF } from '../utils/cpf';
 import { formatarTelefone, validarTelefone } from '../utils/telefone';
-import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
+import { brParaISO, hojeISO, isoParaBR } from '../utils/date';
 import { bairrosDasRegioes, encontrarRegiao, mesmoBairro } from '../utils/regioes';
 import { digitado, maiusculoSemAcento } from '../utils/texto';
 import { LIMITE_TIPO_LOGRADOURO, logradouro, separarTipoLogradouro, TIPOS_LOGRADOURO } from '../utils/endereco';
+import { agruparRuas, cepDaRua, chaveEndereco } from '../utils/ruas';
+import type { RuaConhecida } from '../utils/ruas';
+import { CampoData } from './CampoData';
 import { detalharScore, nivelPorScore } from '../utils/score';
 import { BadgePrioridade } from './Badges';
 import { Icone } from './Icone';
@@ -65,6 +68,8 @@ interface Props {
   regioes: Regiao[];
   /** Desconto por tentativa sem sucesso (Configurações), para a prévia bater com a fila. */
   pontosPorTentativa?: number;
+  /** Ruas da base do CECAD, para sugerir junto com as das solicitações. */
+  ruasCecad?: RuaConhecida[];
   onSalvar: (dados: VisitaDados) => void;
   onFechar: () => void;
   /** Inclui um bairro digitado (ainda sem região) numa região existente. */
@@ -125,6 +130,7 @@ const deReferencia = (iso: string) => (iso ? ` (referência ${mesReferencia(iso)
 
 const OPCOES_DISPENSA = [{ value: '', label: 'Nenhuma' }, ...SITUACOES_DISPENSA];
 const SUGESTOES_TIPO_LOGRADOURO = TIPOS_LOGRADOURO.map((t) => ({ value: t }));
+const SEM_RUAS: RuaConhecida[] = [];
 
 export function VisitaForm({
   modo,
@@ -132,13 +138,15 @@ export function VisitaForm({
   visitas,
   regioes,
   pontosPorTentativa,
+  ruasCecad = SEM_RUAS,
   onSalvar,
   onFechar,
   onIncluirBairro,
   onAbrirExistente,
 }: Props) {
   const uid = useId();
-  const [data, setData] = useState(isoParaBR(inicial?.dataSolicitacao ?? hojeISO()));
+  // Em branco na solicitação nova: quem cadastra informa a data (não assume que o pedido foi feito hoje).
+  const [data, setData] = useState(inicial ? isoParaBR(inicial.dataSolicitacao) : '');
   // Textos em maiúsculas e sem acentos (padrão do Cadastro Único); os de solicitações antigas já abrem convertidos.
   const [nome, setNome] = useState(maiusculoSemAcento(inicial?.nome ?? ''));
   const [cpf, setCpf] = useState(formatarCPF(inicial?.cpf ?? ''));
@@ -171,6 +179,10 @@ export function VisitaForm({
   const [complemento, setComplemento] = useState(maiusculoSemAcento(inicial?.complemento ?? ''));
   const [bairro, setBairro] = useState(maiusculoSemAcento(inicial?.bairro ?? ''));
   const [referencia, setReferencia] = useState(maiusculoSemAcento(inicial?.referencia ?? ''));
+  // `cep` é o digitado, o gravado ou o da família no CECAD. O que vem da rua é calculado abaixo, sem mexer nele.
+  const [cepDigitado, setCepDigitado] = useState(false);
+  /** Endereço a que o CEP gravado (ou o da família no CECAD) pertence. */
+  const [enderecoDoCep, setEnderecoDoCep] = useState(() => chaveEndereco({ tipoLogradouro, rua, bairro }));
   const [motivo, setMotivo] = useState<MotivoVisita | ''>(inicial?.motivo ?? '');
   const [condicoes, setCondicoes] = useState<CondicaoPrioritaria[]>(inicial?.condicoes ?? []);
   const [beneficio, setBeneficio] = useState(inicial?.beneficio ?? '');
@@ -199,6 +211,24 @@ export function VisitaForm({
   );
   const bairroLimpo = bairro.trim().replace(/\s+/g, ' ');
   const regiaoDoBairro = bairroLimpo ? encontrarRegiao(bairroLimpo, regioes) : null;
+
+  // Ruas já usadas nas solicitações e as da base do CECAD, com o CEP de cada uma.
+  const ruas = useMemo(() => agruparRuas([...ruasCecad, ...visitas]), [ruasCecad, visitas]);
+  const sugestoesRua = useMemo(
+    () =>
+      ruas.map((r) => ({
+        id: chaveEndereco(r),
+        value: r.rua,
+        rotulo: logradouro(r),
+        detalhe: [r.bairro, r.cep && `CEP ${formatarCep(r.cep)}`].filter(Boolean).join(' · '),
+      })),
+    [ruas],
+  );
+  const cepConhecido = useMemo(() => cepDaRua(ruas, { tipoLogradouro, rua, bairro }), [ruas, tipoLogradouro, rua, bairro]);
+  const mudouEndereco = chaveEndereco({ tipoLogradouro, rua, bairro }) !== enderecoDoCep;
+  // O CEP digitado nunca é trocado; o gravado só dá lugar ao da rua quando o endereço muda.
+  const cepAutomatico = !cepDigitado && (!cep || mudouEndereco) ? formatarCep(cepConhecido) : '';
+  const cepAtual = cepAutomatico || cep;
 
   const cpfDigitos = semCpf ? '' : somenteDigitos(cpf);
   const duplicado = useMemo(() => {
@@ -239,7 +269,8 @@ export function VisitaForm({
   function validar(): Erros {
     const e: Erros = {};
     const iso = brParaISO(data);
-    if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
+    if (!data) e.data = 'Informe a data da solicitação.';
+    else if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
     else if (iso > hojeISO()) e.data = 'A data da solicitação não pode ser futura.';
     if (nome.trim().split(/\s+/).length < 2) e.nome = 'Informe o nome completo (nome e sobrenome).';
     if (semCpf) {
@@ -254,7 +285,7 @@ export function VisitaForm({
     if (!rua.trim()) e.rua = 'Informe o nome da rua ou logradouro.';
     if (!numero.trim()) e.numero = 'Informe o número (ou S/N).';
     if (!bairro.trim()) e.bairro = 'Informe o bairro.';
-    if (somenteDigitos(cep) && somenteDigitos(cep).length !== 8) e.cep = 'CEP incompleto: são 8 números.';
+    if (cepAtual && somenteDigitos(cepAtual).length !== 8) e.cep = 'CEP incompleto: são 8 números.';
     if (codigoFamiliar && !/^\d{1,11}$/.test(codigoFamiliar)) e.codigoFamiliar = 'Use só números (até 11).';
     if (!motivo) e.motivo = 'Selecione o motivo da visita.';
     if (!statusBeneficio) e.statusBeneficio = 'Selecione o status do benefício.';
@@ -296,7 +327,7 @@ export function VisitaForm({
       // Usa a grafia cadastrada na região quando o bairro digitado corresponde a um existente.
       bairro: maiusculoSemAcento(sugestoesBairro.find((b) => mesmoBairro(b, bairro)) ?? bairro.trim().replace(/\s+/g, ' ')),
       referencia: referencia.trim(),
-      cep: somenteDigitos(cep),
+      cep: somenteDigitos(cepAtual),
       motivo: motivo as MotivoVisita,
       condicoes: CONDICOES.map((c) => c.value).filter((c) => condicoes.includes(c)),
       beneficio: statusBeneficio === 'SEM_BENEFICIO' ? '' : beneficio.trim(),
@@ -395,6 +426,7 @@ export function VisitaForm({
     setBairro(encher(d.bairro));
     setReferencia(encher(d.referencia));
     setCep(encher(formatarCep(d.cep)));
+    if (!cep && d.cep) setEnderecoDoCep(chaveEndereco(d));
     setUltimaAtualizacao((atual) => (dataMaisNova(atual) ? novaData : atual));
     if (statusBeneficio !== 'SEM_BENEFICIO') setBeneficio(encher(d.beneficio));
     if (d.telefones.length > 0) {
@@ -438,6 +470,21 @@ export function VisitaForm({
     cpfConsultado.current = '';
     if (preenchido.current) desfazerPreenchimento();
     setAvisoCecad(null);
+  }
+
+  function mudarRua(valor: string) {
+    setRua(valor);
+    // CEP apagado à mão: com outra rua, volta a ser preenchido.
+    if (!cep) setCepDigitado(false);
+  }
+
+  /** Rua escolhida na lista: preenche também o tipo e o bairro dela (e, com eles, o CEP). */
+  function escolherRua(id: string | undefined) {
+    const r = ruas.find((x) => chaveEndereco(x) === id);
+    if (!r) return;
+    if (r.tipoLogradouro) setTipoLogradouro(r.tipoLogradouro);
+    if (r.bairro) setBairro(r.bairro);
+    mudarRua(r.rua);
   }
 
   function alterarTelefone(i: number, mudanca: Partial<(typeof telefones)[number]>) {
@@ -529,17 +576,11 @@ export function VisitaForm({
               <input value={nome} onChange={(e) => setNome(digitado(e))} autoComplete="off" />
               {msgErro('nome')}
             </label>
-            <label className={classeCampo('data')}>
-              <span>Data da solicitação *</span>
-              <input
-                inputMode="numeric"
-                placeholder="DD/MM/AAAA"
-                value={data}
-                onChange={(e) => setData(mascaraData(e.target.value))}
-                maxLength={10}
-              />
+            <div className={classeCampo('data')}>
+              <label htmlFor={`${uid}-data`}>Data da solicitação *</label>
+              <CampoData id={`${uid}-data`} value={data} onChange={setData} maximo={hojeISO()} />
               {msgErro('data')}
-            </label>
+            </div>
           </div>
           {existente && (
             <div className="sugestao-cpf" role="status">
@@ -672,11 +713,20 @@ export function VisitaForm({
                 placeholder="Ex.: RUA, AVENIDA"
               />
             </div>
-            <label className={`${classeCampo('rua')} span-2`}>
-              <span>Nome da rua / logradouro *</span>
-              <input value={rua} onChange={(e) => setRua(digitado(e))} />
+            <div className={`${classeCampo('rua')} span-2`}>
+              <label htmlFor={`${uid}-rua`}>Nome da rua / logradouro *</label>
+              <Autocompletar
+                id={`${uid}-rua`}
+                value={rua}
+                onChange={mudarRua}
+                onEscolher={(s) => escolherRua(s.id)}
+                maiusculo
+                limite={30}
+                sugestoes={sugestoesRua}
+                placeholder="Comece a digitar para ver sugestões"
+              />
               {msgErro('rua')}
-            </label>
+            </div>
             <label className={classeCampo('numero')}>
               <span>Número *</span>
               <input value={numero} onChange={(e) => setNumero(digitado(e))} placeholder="ou S/N" />
@@ -721,11 +771,19 @@ export function VisitaForm({
               <input
                 inputMode="numeric"
                 placeholder="00000-000"
-                value={cep}
-                onChange={(e) => setCep(formatarCep(e.target.value))}
+                value={cepAtual}
+                onChange={(e) => {
+                  setCep(formatarCep(e.target.value));
+                  setCepDigitado(true);
+                }}
                 maxLength={9}
               />
-              {msgErro('cep')}
+              {msgErro('cep') ??
+                (cepAutomatico ? (
+                  <span className="msg-ok">Preenchido pela rua</span>
+                ) : (
+                  cep && !cepDigitado && mudouEndereco && <span className="msg-aviso">O endereço mudou: confira o CEP.</span>
+                ))}
             </label>
             <label className="campo span-3">
               <span>Ponto de referência</span>
@@ -761,21 +819,15 @@ export function VisitaForm({
                 placeholder={statusBeneficio === 'SEM_BENEFICIO' ? 'Não possui' : 'Selecione...'}
               />
             </label>
-            <label className={`${classeCampo('ultimaAtualizacao')} campo-data`}>
-              <span>Última atualização cadastral</span>
-              <input
-                inputMode="numeric"
-                placeholder="DD/MM/AAAA"
-                value={ultimaAtualizacao}
-                onChange={(e) => setUltimaAtualizacao(mascaraData(e.target.value))}
-                maxLength={10}
-              />
+            <div className={`${classeCampo('ultimaAtualizacao')} campo-data`}>
+              <label htmlFor={`${uid}-atualizacao`}>Última atualização cadastral</label>
+              <CampoData id={`${uid}-atualizacao`} value={ultimaAtualizacao} onChange={setUltimaAtualizacao} maximo={hojeISO()} />
               {errosAtuais.ultimaAtualizacao ? (
                 msgErro('ultimaAtualizacao')
               ) : (
                 <span className="dica-campo">Opcional. Cada mês sem atualizar soma 1 ponto.</span>
               )}
-            </label>
+            </div>
             <label className="campo span-2">
               <span>
                 Situação de dispensa da entrevista em domicílio (<LinkNorma id="IN20">IN 20/2026</LinkNorma>)

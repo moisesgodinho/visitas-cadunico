@@ -30,6 +30,8 @@ import { abrirFormulariosCampo } from './utils/formularioCampoPdf';
 import { ordenarRoteiro } from './utils/roteiro';
 import { priorizarFila } from './utils/score';
 import { logradouro } from './utils/endereco';
+import { api } from './api/cliente';
+import type { RuaConhecida } from './utils/ruas';
 
 type Aba = 'fila' | 'rota' | 'visitados' | 'regioes' | 'normas' | 'config' | 'admin';
 
@@ -143,6 +145,21 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
     const t = setTimeout(() => setAviso(null), aviso.tipo === 'erro' ? 6000 : 4000);
     return () => clearTimeout(t);
   }, [aviso]);
+
+  // Ruas da base do CECAD para sugerir no endereço: atualizadas a cada vez que o formulário abre.
+  const [ruasCecad, setRuasCecad] = useState<RuaConhecida[]>();
+  useEffect(() => {
+    if (!form.aberto) return;
+    let ativo = true;
+    api<RuaConhecida[]>('GET', '/api/cecad/ruas')
+      .then((r) => ativo && setRuasCecad(r))
+      .catch(() => {
+        // Sem a consulta, o formulário sugere só as ruas das solicitações.
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [form.aberto]);
 
   const fecharForm = useCallback(() => setForm({ aberto: false }), []);
   const fecharSugestao = useCallback(() => setSugestaoId(null), []);
@@ -563,6 +580,7 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
           visitas={visitas}
           regioes={regioes}
           pontosPorTentativa={config.pontosPorTentativa}
+          ruasCecad={ruasCecad}
           onSalvar={salvar}
           onFechar={fecharForm}
           onIncluirBairro={incluirBairro}
