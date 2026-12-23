@@ -6,7 +6,7 @@ import { criarBusca } from './filtros';
 import { mesesComRegistros, nomeDoMes, resumirMes } from './resumoMensal';
 import { descreverTelefones, formatarTelefone, validarTelefone } from './telefone';
 import { campoInvalidoVisita } from './validacaoVisita';
-import { comStatus, descreverTentativa, normalizarVisitas, registrarTentativa, regularizarVisita } from './visitas';
+import { alterarTentativa, comStatus, descreverTentativa, normalizarVisitas, posicaoTentativa, registrarTentativa, regularizarVisita } from './visitas';
 
 const base = criarVisitasExemplo(new Date(2026, 11, 15)).find((v) => v.status === 'PENDENTE')!;
 const AGORA = '2026-12-15T13:00:00.000Z';
@@ -106,6 +106,43 @@ describe('Visita sem sucesso (item 3.2 do Formulário de Campo)', () => {
     expect(descreverTentativa(t2.tentativas![0])).not.toMatch(/^Outro/);
     // A Comunicação Oficial só se aplica ao RUF não localizado.
     expect(t1.tentativas![0]).not.toHaveProperty('comunicacaoOficial');
+  });
+
+  it('corrige e exclui uma tentativa sem mexer nas outras nem na situação da solicitação', () => {
+    const nova = (data: string) => ({ data, motivo: 'RUF_RECUSOU' as const, outroMotivo: '', observacoes: '', formulario: FORM });
+    const t1 = registrarTentativa(emRota, nova('2026-12-10'), '2026-12-10T12:00:00.000Z');
+    const duas = comStatus(registrarTentativa(t1, nova('2026-12-14'), '2026-12-14T12:00:00.000Z'), 'EM_ROTA');
+
+    const primeira = { indice: 0, registradoEm: '2026-12-10T12:00:00.000Z' };
+    const corrigida = alterarTentativa(
+      duas,
+      primeira,
+      { ...nova('2026-12-11'), motivo: 'RUF_NAO_LOCALIZADO', comunicacaoOficial: true },
+      AGORA,
+    )!;
+    expect(corrigida.status).toBe('EM_ROTA');
+    expect(corrigida.tentativas![0]).toMatchObject({
+      data: '2026-12-11',
+      motivo: 'RUF_NAO_LOCALIZADO',
+      comunicacaoOficial: true,
+      registradoEm: '2026-12-10T12:00:00.000Z',
+    });
+    expect(corrigida.tentativas![1]).toEqual(duas.tentativas![1]);
+
+    const excluida = alterarTentativa(duas, primeira, null, AGORA)!;
+    expect(excluida.status).toBe('EM_ROTA');
+    expect(excluida.tentativas).toEqual([duas.tentativas![1]]);
+    // Já excluída por outra pessoa.
+    expect(alterarTentativa(excluida, primeira, null, AGORA)).toBeNull();
+    // Um colega excluiu a primeira enquanto a segunda estava aberta: a segunda mudou de posição, mas é encontrada.
+    expect(posicaoTentativa(excluida, { indice: 1, registradoEm: '2026-12-14T12:00:00.000Z' })).toBe(0);
+  });
+
+  it('tentativas com a mesma data/hora de registro (dados importados) são distinguidas pela posição', () => {
+    const tres = criarVisitasExemplo(new Date(2026, 11, 15)).find((v) => v.tentativas?.length === 3)!;
+    const ref = { indice: 2, registradoEm: tres.tentativas![2].registradoEm };
+    expect(tres.tentativas![0].registradoEm).toBe(ref.registradoEm);
+    expect(alterarTentativa(tres, ref, null, AGORA)!.tentativas).toEqual(tres.tentativas!.slice(0, 2));
   });
 
   it('tentativas dos dados de exemplo são posteriores à solicitação e não futuras', () => {

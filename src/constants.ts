@@ -18,7 +18,9 @@ interface Opcao<T extends string> {
 }
 
 export const MOTIVOS: Opcao<MotivoVisita>[] = [
-  { value: 'AVERIGUACAO_UNIPESSOAL', label: 'Averiguação Cadastral (Unipessoal)', pontos: 25 },
+  // O código antigo (de quando os dois eram um motivo só) continua: o que já foi registrado fica como Unipessoal.
+  { value: 'AVERIGUACAO_UNIPESSOAL', label: 'Unipessoal', pontos: 25 },
+  { value: 'AVERIGUACAO_CADASTRAL', label: 'Averiguação Cadastral', pontos: 25 },
   { value: 'REVISAO_CADASTRAL', label: 'Revisão Cadastral (Prazo)', pontos: 20 },
   { value: 'DENUNCIA', label: 'Apuração de Irregularidade / Denúncia', pontos: 30 },
   { value: 'BPC_LOAS', label: 'Solicitação / Manutenção BPC-LOAS', pontos: 25 },

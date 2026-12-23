@@ -769,7 +769,7 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
   color: var(--sucesso);
 }
 
-.etiqueta-registro.alerta {
+.etiqueta-registro.atencao {
   background: var(--alerta-fundo);
   color: var(--alerta-escuro);
 }
@@ -841,6 +841,23 @@ fieldset.campo-erro .opcao-insucesso:not(.marcado) {
 
 .registro-data {
   margin: 0;
+}
+
+.registro-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.registro-topo .registro-data {
+  flex: 1 1 260px;
+}
+
+.registro-acoes {
+  display: flex;
+  gap: 8px;
 }
 
 .registro-texto {

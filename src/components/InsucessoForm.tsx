@@ -15,6 +15,7 @@ import type {
   FormularioCampo,
   MotivoInsucesso,
   TentativaDados,
+  TentativaSemSucesso,
   VisitaPriorizada,
 } from '../types';
 import { abrirComunicacaoOficial } from '../utils/comunicacaoOficial';
@@ -24,14 +25,19 @@ import { CamposFormularioCampo } from './CamposFormularioCampo';
 import { LinkNorma } from './LinkNorma';
 import { formatarCPF } from '../utils/cpf';
 import { descreverTelefones } from '../utils/telefone';
-import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
-import { digitado } from '../utils/texto';
+import { brParaISO, hojeISO, isoParaBR } from '../utils/date';
+import { digitado, maiusculoSemAcento } from '../utils/texto';
+import { CampoData } from './CampoData';
 import { Icone } from './Icone';
 import { Modal } from './Modal';
 
 interface Props {
   visita: VisitaPriorizada;
   config: Configuracao;
+  /** Tentativa já registrada que está sendo corrigida (ausente num registro novo). */
+  tentativa?: TentativaSemSucesso;
+  /** Número (1ª, 2ª...) da tentativa que está sendo corrigida. */
+  numero?: number;
   onConfirmar: (dados: TentativaDados) => void;
   /** Guarda o item 7 como padrão deste computador. */
   onLembrarEntrevistador: (entrevistador: Entrevistador) => void;
@@ -43,26 +49,42 @@ interface Props {
 type Erros = Partial<Record<'data' | 'motivo' | 'outro', string>>;
 
 /** Registro de entrevista não realizada, com os motivos do item 3.2 do Formulário de Campo. */
-export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevistador, onAvisar, onFechar }: Props) {
+export function InsucessoForm({
+  visita,
+  config,
+  tentativa,
+  numero,
+  onConfirmar,
+  onLembrarEntrevistador,
+  onAvisar,
+  onFechar,
+}: Props) {
   const uid = useId();
-  const [data, setData] = useState(isoParaBR(hojeISO()));
-  const [motivo, setMotivo] = useState<MotivoInsucesso | null>(null);
-  const [outroMotivo, setOutroMotivo] = useState('');
-  const [observacoes, setObservacoes] = useState('');
-  const [comunicacao, setComunicacao] = useState(false);
-  const [formulario, setFormulario] = useState<FormularioCampo>(() => sugerirFormulario(visita, config.entrevistador));
-  const [lembrar, setLembrar] = useState(true);
+  // Em branco: a tentativa nem sempre é registrada no mesmo dia.
+  const [data, setData] = useState(tentativa ? isoParaBR(tentativa.data) : '');
+  const [motivo, setMotivo] = useState<MotivoInsucesso | null>(tentativa?.motivo ?? null);
+  const [outroMotivo, setOutroMotivo] = useState(maiusculoSemAcento(tentativa?.outroMotivo ?? ''));
+  const [observacoes, setObservacoes] = useState(maiusculoSemAcento(tentativa?.observacoes ?? ''));
+  const [comunicacao, setComunicacao] = useState(tentativa?.comunicacaoOficial ?? false);
+  const [formulario, setFormulario] = useState<FormularioCampo>(
+    () => tentativa?.formulario ?? sugerirFormulario(visita, config.entrevistador),
+  );
+  // Na correção, o entrevistador pode ser outra pessoa: não vira o padrão de quem está corrigindo.
+  const [lembrar, setLembrar] = useState(!tentativa);
   const [tentouSalvar, setTentouSalvar] = useState(false);
 
   const anteriores = visita.tentativas?.length ?? 0;
-  const numeroTentativa = anteriores + 1;
+  const numeroTentativa = numero ?? anteriores + 1;
+  // Solicitação reaberta com data nova: a tentativa antiga continua valendo com a data que já tinha.
+  const dataMinima = tentativa && tentativa.data < visita.dataSolicitacao ? tentativa.data : visita.dataSolicitacao;
 
   function validar(): Erros {
     const e: Erros = {};
     const iso = brParaISO(data);
-    if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
+    if (!data) e.data = 'Informe a data da tentativa.';
+    else if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
     else if (iso > hojeISO()) e.data = 'A data da tentativa não pode ser futura.';
-    else if (iso < visita.dataSolicitacao)
+    else if (iso < dataMinima)
       e.data = `A data não pode ser anterior à solicitação (${isoParaBR(visita.dataSolicitacao)}).`;
     if (!motivo) e.motivo = 'Selecione o motivo.';
     else if (motivo === 'OUTRO' && !outroMotivo.trim()) e.outro = 'Informe qual(is) motivo(s).';
@@ -109,7 +131,7 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
 
   return (
     <Modal
-      titulo="Registrar visita sem sucesso"
+      titulo={tentativa ? `Editar a ${numeroTentativa}ª tentativa sem sucesso` : 'Registrar visita sem sucesso'}
       largura="grande"
       onFechar={onFechar}
       subtitulo={
@@ -120,16 +142,22 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
       rodape={
         <>
           <span className="texto-suave rodape-info">
-            Esta será a {numeroTentativa}ª tentativa sem sucesso.{' '}
-            {visita.status === 'EM_ROTA'
-              ? 'A solicitação sai da rota e volta para a fila como Pendente.'
-              : 'A solicitação continua na fila como Pendente.'}
+            {tentativa ? (
+              'Corrige o registro desta tentativa. A situação da solicitação não muda.'
+            ) : (
+              <>
+                Esta será a {numeroTentativa}ª tentativa sem sucesso.{' '}
+                {visita.status === 'EM_ROTA'
+                  ? 'A solicitação sai da rota e volta para a fila como Pendente.'
+                  : 'A solicitação continua na fila como Pendente.'}
+              </>
+            )}
           </span>
           <button type="button" className="btn" onClick={onFechar}>
             Cancelar
           </button>
-          <button type="submit" form={`${uid}-form`} className="btn btn-alerta">
-            Registrar tentativa
+          <button type="submit" form={`${uid}-form`} className={`btn ${tentativa ? 'btn-primario' : 'btn-alerta'}`}>
+            {tentativa ? 'Salvar alterações' : 'Registrar tentativa'}
           </button>
         </>
       }
@@ -182,7 +210,7 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
               </div>
             )}
           </dl>
-          {anteriores > 0 && (
+          {!tentativa && anteriores > 0 && (
             <p className={`aviso-tentativas${numeroTentativa >= config.tentativasParaComunicar ? ' critico' : ''}`}>
               <Icone nome="alerta" tamanho={16} />
               {anteriores} tentativa(s) anterior(es) sem sucesso
@@ -196,17 +224,17 @@ export function InsucessoForm({ visita, config, onConfirmar, onLembrarEntrevista
 
         <fieldset>
           <legend>Data da tentativa</legend>
-          <label className={`campo campo-data${erros.data ? ' campo-erro' : ''}`}>
-            <span>Data *</span>
-            <input
-              inputMode="numeric"
-              placeholder="DD/MM/AAAA"
+          <div className={`campo campo-data${erros.data ? ' campo-erro' : ''}`}>
+            <label htmlFor={`${uid}-data`}>Data *</label>
+            <CampoData
+              id={`${uid}-data`}
               value={data}
-              onChange={(e) => setData(mascaraData(e.target.value))}
-              maxLength={10}
+              onChange={setData}
+              minimo={dataMinima}
+              maximo={hojeISO()}
             />
             {erros.data && <span className="msg-erro">{erros.data}</span>}
-          </label>
+          </div>
         </fieldset>
 
         <CamposFormularioCampo

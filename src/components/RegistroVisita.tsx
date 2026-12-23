@@ -8,11 +8,14 @@ import { Icone } from './Icone';
 import { LinkNorma } from './LinkNorma';
 import { Modal } from './Modal';
 import { logradouro } from '../utils/endereco';
+import type { RefTentativa } from '../utils/visitas';
 
 interface Props {
   visita: VisitaPriorizada;
   config: Configuracao;
   onAvisar: (msg: string, tipo?: 'ok' | 'erro') => void;
+  onEditarTentativa: (ref: RefTentativa) => void;
+  onExcluirTentativa: (ref: RefTentativa) => void;
   onFechar: () => void;
 }
 
@@ -52,7 +55,7 @@ function BlocoRegistro({ r }: { r: Regularizacao }) {
         <span className="etiqueta-registro sucesso">Entrevista realizada</span> Visita em{' '}
         <strong>{isoParaBR(r.dataVisita)}</strong>
         <span className="texto-suave"> · registrado em {quando(r.registradoEm)}</span>
-        {r.indicioIrregularidade && <span className="etiqueta-registro alerta">Indício de irregularidade</span>}
+        {r.indicioIrregularidade && <span className="etiqueta-registro atencao">Indício de irregularidade</span>}
       </p>
       <ItensFormulario f={r.formulario} parte="motivos" />
       <h4>4. Informações coletadas em entrevista domiciliar</h4>
@@ -64,14 +67,39 @@ function BlocoRegistro({ r }: { r: Regularizacao }) {
   );
 }
 
-function BlocoTentativa({ t, numero }: { t: TentativaSemSucesso; numero: number }) {
+function BlocoTentativa({
+  t,
+  numero,
+  onEditar,
+  onExcluir,
+}: {
+  t: TentativaSemSucesso;
+  numero: number;
+  onEditar: () => void;
+  onExcluir: () => void;
+}) {
   return (
     <section className="registro-bloco">
-      <p className="registro-data">
-        <span className="etiqueta-registro alerta">{numero}ª tentativa sem sucesso</span> em{' '}
-        <strong>{isoParaBR(t.data)}</strong>
-        <span className="texto-suave"> · registrado em {quando(t.registradoEm)}</span>
-      </p>
+      <div className="registro-topo">
+        <p className="registro-data">
+          <span className="etiqueta-registro atencao">{numero}ª tentativa sem sucesso</span> em{' '}
+          <strong>{isoParaBR(t.data)}</strong>
+          <span className="texto-suave"> · registrado em {quando(t.registradoEm)}</span>
+        </p>
+        <div className="registro-acoes">
+          <button type="button" className="btn btn-pequeno" onClick={onEditar} aria-label={`Editar a ${numero}ª tentativa`}>
+            Editar
+          </button>
+          <button
+            type="button"
+            className="btn btn-pequeno btn-perigo"
+            onClick={onExcluir}
+            aria-label={`Excluir a ${numero}ª tentativa`}
+          >
+            Excluir
+          </button>
+        </div>
+      </div>
       <ItensFormulario f={t.formulario} parte="motivos" />
       <h4>3. Motivo da entrevista não realizada</h4>
       <p className="registro-texto">
@@ -100,7 +128,7 @@ function BlocoTentativa({ t, numero }: { t: TentativaSemSucesso; numero: number 
 }
 
 /** Histórico da solicitação: visita realizada, tentativas sem sucesso e visitas anteriores. */
-export function RegistroVisita({ visita, config, onAvisar, onFechar }: Props) {
+export function RegistroVisita({ visita, config, onAvisar, onEditarTentativa, onExcluirTentativa, onFechar }: Props) {
   const anteriores = visita.regularizacoesAnteriores ?? [];
   const tentativas = visita.tentativas ?? [];
   const vazio = !visita.regularizacao && tentativas.length === 0 && anteriores.length === 0;
@@ -153,7 +181,13 @@ export function RegistroVisita({ visita, config, onAvisar, onFechar }: Props) {
             .map((t, i) => ({ t, numero: i + 1 }))
             .reverse()
             .map(({ t, numero }) => (
-              <BlocoTentativa key={t.registradoEm + numero} t={t} numero={numero} />
+              <BlocoTentativa
+                key={t.registradoEm + numero}
+                t={t}
+                numero={numero}
+                onEditar={() => onEditarTentativa({ indice: numero - 1, registradoEm: t.registradoEm })}
+                onExcluir={() => onExcluirTentativa({ indice: numero - 1, registradoEm: t.registradoEm })}
+              />
             ))}
         </>
       )}

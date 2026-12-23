@@ -12,11 +12,8 @@ export const ENTREVISTADOR_VAZIO: Entrevistador = { nome: '', cpf: '', unidade: 
  */
 export function sugerirFormulario(v: Pick<Visita, 'motivo' | 'condicoes'>, entrevistador: Entrevistador): FormularioCampo {
   const motivos = new Set<MotivoCadastroDomicilio>();
-  if (v.motivo === 'AVERIGUACAO_UNIPESSOAL') {
-    motivos.add('UNIPESSOAL');
-    motivos.add('QUALIFICACAO');
-  }
-  if (v.motivo === 'REVISAO_CADASTRAL') motivos.add('QUALIFICACAO');
+  if (v.motivo === 'AVERIGUACAO_UNIPESSOAL') motivos.add('UNIPESSOAL');
+  if (v.motivo === 'AVERIGUACAO_CADASTRAL' || v.motivo === 'REVISAO_CADASTRAL') motivos.add('QUALIFICACAO');
   if (v.motivo === 'DENUNCIA') motivos.add('IRREGULARIDADE');
   if (v.condicoes.includes('BAIXA_LOCOMOCAO')) motivos.add('LOCOMOCAO');
   const usarOutro = motivos.size === 0;

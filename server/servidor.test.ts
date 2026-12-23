@@ -212,6 +212,40 @@ describe('Servidor: solicitações compartilhadas', () => {
     expect(s2.excluidas).toEqual([v.id]);
   });
 
+  it('tentativas: registrar, corrigir e excluir ficam no registro de atividades', async () => {
+    const admin = new Cliente();
+    await admin.entrar('admin', 'Senha-nova-2026');
+    let v = (await a.req('POST', '/api/visitas', { dados: { ...dadosNova(''), nome: 'PESSOA DAS TENTATIVAS' } })).corpo as Visita;
+    const tentativa = {
+      data: '2026-12-10',
+      motivo: 'RUF_RECUSOU',
+      outroMotivo: '',
+      observacoes: '',
+      registradoEm: '2026-12-10T12:00:00.000Z',
+    };
+    const gravar = async (mudancas: object) => {
+      const r = await a.req('PUT', '/api/visitas', { itens: [{ visita: { ...v, ...mudancas }, versao: v.versao }] });
+      expect(r.status).toBe(200);
+      v = r.corpo[0];
+    };
+    await gravar({ tentativas: [tentativa] });
+    await gravar({ referencia: 'PERTO DA PRACA' }); // edição comum: não conta como correção da tentativa
+    await gravar({ tentativas: [{ ...tentativa, data: '2026-12-09' }] });
+    expect(v.tentativas?.[0].data).toBe('2026-12-09');
+    await gravar({ tentativas: [] });
+    expect(v.tentativas).toEqual([]);
+    expect(v.status).toBe('PENDENTE');
+    const atividades = (await admin.req('GET', '/api/atividades')).corpo as { acao: string; detalhe: string }[];
+    expect(atividades.filter((x) => x.detalhe === 'PESSOA DAS TENTATIVAS').map((x) => x.acao)).toEqual([
+      'Excluiu tentativa sem sucesso',
+      'Corrigiu tentativa sem sucesso',
+      'Editou solicitação',
+      'Registrou visita sem sucesso',
+      'Cadastrou solicitação',
+    ]);
+    await a.req('DELETE', `/api/visitas/${v.id}?versao=${v.versao}`);
+  });
+
   it('técnico inclui bairro em região; admin faz backup e restaura', async () => {
     const admin = new Cliente();
     await admin.entrar('admin', 'Senha-nova-2026');

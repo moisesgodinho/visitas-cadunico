@@ -151,7 +151,10 @@ export function abertasForaDoCecad(db: Banco): string[] {
 /** O que mudou, para o registro de atividades. */
 function descreverAlteracao(antes: Visita, depois: Visita): string {
   if (antes.status !== 'VISITADO' && depois.status === 'VISITADO') return 'Regularizou visita';
-  if ((depois.tentativas?.length ?? 0) > (antes.tentativas?.length ?? 0)) return 'Registrou visita sem sucesso';
+  const [havia, ha] = [antes.tentativas ?? [], depois.tentativas ?? []];
+  if (ha.length > havia.length) return 'Registrou visita sem sucesso';
+  if (ha.length < havia.length) return 'Excluiu tentativa sem sucesso';
+  if (JSON.stringify(ha) !== JSON.stringify(havia)) return 'Corrigiu tentativa sem sucesso';
   if (antes.status === 'VISITADO' && depois.status !== 'VISITADO') return 'Voltou solicitação para a fila';
   if (antes.status === 'PENDENTE' && depois.status === 'EM_ROTA') return 'Colocou em rota';
   if (antes.status === 'EM_ROTA' && depois.status === 'PENDENTE') return 'Tirou da rota';

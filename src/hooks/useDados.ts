@@ -12,7 +12,8 @@ import type {
   VisitaDados,
 } from '../types';
 import { CONFIG_PADRAO } from '../utils/config';
-import { comStatus, registrarTentativa, regularizarVisita } from '../utils/visitas';
+import { alterarTentativa, comStatus, registrarTentativa, regularizarVisita } from '../utils/visitas';
+import type { RefTentativa } from '../utils/visitas';
 
 /** De quanto em quanto tempo a tela busca o que os colegas alteraram. */
 export const INTERVALO_SINCRONIZACAO_MS = 15_000;
@@ -272,6 +273,21 @@ export function useDados(eu: Eu, avisar: Avisar) {
     [buscar, gravarAlteradas],
   );
 
+  /** Corrige uma tentativa registrada errada ou, com `dados` null, exclui. */
+  const alterarInsucesso = useCallback(
+    async (id: string, ref: RefTentativa, dados: TentativaDados | null) => {
+      const v = buscar(id);
+      if (!v) return false;
+      const alterada = alterarTentativa(v, ref, dados, new Date().toISOString());
+      if (!alterada) {
+        avisarRef.current('Esta tentativa não existe mais (pode ter sido excluída por outra pessoa).', 'erro');
+        return false;
+      }
+      return gravarAlteradas([alterada], `Não foi possível ${dados ? 'salvar' : 'excluir'} a tentativa.`);
+    },
+    [buscar, gravarAlteradas],
+  );
+
   /**
    * Grava a lista de regiões (somente administrador). A tela muda na hora; as gravações vão
    * para o servidor uma de cada vez, e se uma falhar a tela volta ao que está no servidor.
@@ -411,6 +427,7 @@ export function useDados(eu: Eu, avisar: Avisar) {
     alterarStatus,
     regularizar,
     registrarInsucesso,
+    alterarInsucesso,
     salvarRegioes,
     incluirBairro,
     salvarConfig,

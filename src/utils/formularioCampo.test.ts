@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PONTOS_MOTIVO } from '../constants';
+import { LABEL_MOTIVO, PONTOS_MOTIVO } from '../constants';
 import type { FormularioCampo } from '../types';
 import { mesesDesde } from './date';
 import {
@@ -55,6 +55,8 @@ describe('Formulário de Campo: itens 2, 6 e 7', () => {
   it('sugere o item 2 a partir do motivo e das condições da solicitação', () => {
     expect(sugerirFormulario({ motivo: 'AVERIGUACAO_UNIPESSOAL', condicoes: [] }, ENTREVISTADOR_VAZIO).motivosDomicilio).toEqual([
       'UNIPESSOAL',
+    ]);
+    expect(sugerirFormulario({ motivo: 'AVERIGUACAO_CADASTRAL', condicoes: [] }, ENTREVISTADOR_VAZIO).motivosDomicilio).toEqual([
       'QUALIFICACAO',
     ]);
     expect(sugerirFormulario({ motivo: 'DENUNCIA', condicoes: ['BAIXA_LOCOMOCAO'] }, ENTREVISTADOR_VAZIO).motivosDomicilio).toEqual([
@@ -66,6 +68,15 @@ describe('Formulário de Campo: itens 2, 6 e 7', () => {
     expect(outro.outroMotivoDomicilio).not.toBe('');
     expect(outro.entrevistador).toEqual(VALIDO.entrevistador);
     expect(outro.entrevistador).not.toBe(VALIDO.entrevistador);
+  });
+
+  it('Unipessoal e Averiguação Cadastral são motivos separados; o que já estava registrado fica como Unipessoal', () => {
+    // Código gravado nas solicitações de quando o motivo era "Averiguação Cadastral (Unipessoal)".
+    expect(LABEL_MOTIVO.AVERIGUACAO_UNIPESSOAL).toBe('Unipessoal');
+    expect(LABEL_MOTIVO.AVERIGUACAO_CADASTRAL).toBe('Averiguação Cadastral');
+    // A prioridade de ninguém muda com a separação.
+    expect(PONTOS_MOTIVO.AVERIGUACAO_UNIPESSOAL).toBe(25);
+    expect(PONTOS_MOTIVO.AVERIGUACAO_CADASTRAL).toBe(25);
   });
 
   it('motivo Exclusão de Pessoa com Renda (CNIS): 20 pontos e item 2.5 com o nome do motivo', () => {

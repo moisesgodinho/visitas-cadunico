@@ -23,7 +23,9 @@ import { useDados } from './hooks/useDados';
 import type { Configuracao, Entrevistador, RegularizacaoDados, TentativaDados, Visita, VisitaDados, VisitaPriorizada } from './types';
 import { LABEL_STATUS_VISITA } from './constants';
 import { formatarCPF } from './utils/cpf';
-import { hojeISO } from './utils/date';
+import { hojeISO, isoParaBR } from './utils/date';
+import { descreverTentativa, posicaoTentativa } from './utils/visitas';
+import type { RefTentativa } from './utils/visitas';
 import { exportarPlanilha, slugArquivo } from './utils/exportarExcel';
 import { abrirAbaParaPdf, gerarPdfRoteiro, mostrarPdf } from './utils/exportarPdf';
 import { abrirFormulariosCampo } from './utils/formularioCampoPdf';
@@ -83,6 +85,8 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   const [regularizandoId, setRegularizandoId] = useState<string | null>(null);
   const [registroId, setRegistroId] = useState<string | null>(null);
   const [insucessoId, setInsucessoId] = useState<string | null>(null);
+  /** Tentativa do histórico aberto que está sendo corrigida ou excluída (no lugar do histórico, que volta depois). */
+  const [tentativaAlvo, setTentativaAlvo] = useState<{ acao: 'editar' | 'excluir'; ref: RefTentativa } | null>(null);
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   // Recalcula prioridades sempre que os dados mudam (o tempo de espera depende do dia atual).
@@ -107,6 +111,9 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   );
   const regularizando = regularizandoId ? fila.find((v) => v.id === regularizandoId) ?? null : null;
   const registroAberto = registroId ? [...fila, ...visitados].find((v) => v.id === registroId) ?? null : null;
+  // Se um colega excluir a mesma tentativa antes, volta para o histórico atualizado.
+  const numeroTentativa = registroAberto && tentativaAlvo ? posicaoTentativa(registroAberto, tentativaAlvo.ref) + 1 : 0;
+  const tentativa = numeroTentativa > 0 ? registroAberto?.tentativas?.[numeroTentativa - 1] : undefined;
   const insucesso = insucessoId ? fila.find((v) => v.id === insucessoId) ?? null : null;
   const origemSugestao = sugestaoId ? fila.find((v) => v.id === sugestaoId) ?? null : null;
   // Se um colega excluir a mesma solicitação antes, a confirmação some sozinha.
@@ -164,7 +171,11 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
   const fecharForm = useCallback(() => setForm({ aberto: false }), []);
   const fecharSugestao = useCallback(() => setSugestaoId(null), []);
   const fecharRegularizacao = useCallback(() => setRegularizandoId(null), []);
-  const fecharRegistro = useCallback(() => setRegistroId(null), []);
+  const fecharRegistro = useCallback(() => {
+    setRegistroId(null);
+    setTentativaAlvo(null);
+  }, []);
+  const fecharTentativa = useCallback(() => setTentativaAlvo(null), []);
   const fecharInsucesso = useCallback(() => setInsucessoId(null), []);
   const fecharExclusao = useCallback(() => setExcluindoId(null), []);
 
@@ -243,6 +254,23 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
         total >= limite ? ` Já são ${limite} ou mais: comunicar o RUF (Comunicação Oficial) sobre a atualização no posto.` : '';
       avisar(`${total}ª tentativa sem sucesso registrada para ${alvo.nome}.${voltou}${extra}`, total >= limite ? 'erro' : 'ok');
       setInsucessoId(null);
+      return true;
+    });
+  }
+
+  /** Salva a correção de uma tentativa do histórico ou, com `t` null, exclui. */
+  async function alterarTentativaAberta(t: TentativaDados | null) {
+    if (!registroAberto || !tentativaAlvo) return;
+    const alvo = registroAberto;
+    const { ref } = tentativaAlvo;
+    await umaGravacao(async () => {
+      const ok = await dados.alterarInsucesso(alvo.id, ref, t);
+      if (!ok) return false;
+      avisar(`${numeroTentativa}ª tentativa de ${alvo.nome} ${t ? 'corrigida' : 'excluída'}.`);
+      setTentativaAlvo(null);
+      // Sem mais nada para mostrar, o histórico também fecha.
+      const restante = alvo.regularizacao || alvo.regularizacoesAnteriores?.length || (alvo.tentativas?.length ?? 0) > 1;
+      if (!t && !restante) setRegistroId(null);
       return true;
     });
   }
@@ -611,8 +639,55 @@ export default function App({ eu, onEuAtualizado, onSair }: Props) {
         />
       )}
 
-      {registroAberto && (
-        <RegistroVisita visita={registroAberto} config={config} onAvisar={avisar} onFechar={fecharRegistro} />
+      {registroAberto && !tentativa && (
+        <RegistroVisita
+          visita={registroAberto}
+          config={config}
+          onAvisar={avisar}
+          onEditarTentativa={(ref) => setTentativaAlvo({ acao: 'editar', ref })}
+          onExcluirTentativa={(ref) => setTentativaAlvo({ acao: 'excluir', ref })}
+          onFechar={fecharRegistro}
+        />
+      )}
+
+      {registroAberto && tentativa && tentativaAlvo?.acao === 'editar' && (
+        <InsucessoForm
+          key={tentativa.registradoEm}
+          visita={registroAberto}
+          config={config}
+          tentativa={tentativa}
+          numero={numeroTentativa}
+          onConfirmar={alterarTentativaAberta}
+          onLembrarEntrevistador={lembrarEntrevistador}
+          onAvisar={avisar}
+          onFechar={fecharTentativa}
+        />
+      )}
+
+      {registroAberto && tentativa && tentativaAlvo?.acao === 'excluir' && (
+        <Confirmacao
+          key={tentativa.registradoEm}
+          titulo="Excluir tentativa"
+          textoConfirmar="Excluir"
+          textoAguarde="Excluindo..."
+          perigo
+          onConfirmar={() => alterarTentativaAberta(null)}
+          onCancelar={fecharTentativa}
+        >
+          <p>
+            Deseja excluir a {numeroTentativa}ª tentativa sem sucesso de <strong>{registroAberto.nome}</strong>?
+          </p>
+          <div className="confirmacao-detalhes">
+            <div>
+              Data: <strong>{isoParaBR(tentativa.data)}</strong>
+            </div>
+            <div>Motivo: {descreverTentativa(tentativa)}</div>
+          </div>
+          <p className="texto-suave">
+            {registroAberto.status !== 'VISITADO' && 'A prioridade na fila é recalculada sem ela. '}Esta ação não pode ser
+            desfeita.
+          </p>
+        </Confirmacao>
       )}
 
       {origemSugestao && (

@@ -9,8 +9,9 @@ import type { ErrosFormulario } from '../utils/formularioCampo';
 import { CamposFormularioCampo } from './CamposFormularioCampo';
 import { LinkNorma } from './LinkNorma';
 import { descreverTelefones } from '../utils/telefone';
-import { brParaISO, hojeISO, isoParaBR, mascaraData } from '../utils/date';
+import { brParaISO, hojeISO, isoParaBR } from '../utils/date';
 import { digitado } from '../utils/texto';
+import { CampoData } from './CampoData';
 import { Modal } from './Modal';
 import { logradouro } from '../utils/endereco';
 
@@ -32,7 +33,8 @@ type Erros = Partial<Record<'data' | 'informacoes' | 'conclusoes', string>>;
  */
 export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevistador, onFechar }: Props) {
   const uid = useId();
-  const [data, setData] = useState(isoParaBR(hojeISO()));
+  // Em branco: a visita nem sempre é registrada no mesmo dia.
+  const [data, setData] = useState('');
   const [informacoes, setInformacoes] = useState('');
   const [conclusoes, setConclusoes] = useState('');
   const [indicio, setIndicio] = useState(false);
@@ -43,7 +45,8 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
   function validar(): Erros {
     const e: Erros = {};
     const iso = brParaISO(data);
-    if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
+    if (!data) e.data = 'Informe a data da entrevista.';
+    else if (!iso) e.data = 'Informe uma data válida no formato DD/MM/AAAA.';
     else if (iso > hojeISO()) e.data = 'A data da visita não pode ser futura.';
     else if (iso < visita.dataSolicitacao)
       e.data = `A data da visita não pode ser anterior à solicitação (${isoParaBR(visita.dataSolicitacao)}).`;
@@ -176,17 +179,17 @@ export function RegularizarForm({ visita, config, onConfirmar, onLembrarEntrevis
 
         <fieldset>
           <legend>Data da visita</legend>
-          <label className={`${classe('data')} campo-data`}>
-            <span>Data da entrevista *</span>
-            <input
-              inputMode="numeric"
-              placeholder="DD/MM/AAAA"
+          <div className={`${classe('data')} campo-data`}>
+            <label htmlFor={`${uid}-data`}>Data da entrevista *</label>
+            <CampoData
+              id={`${uid}-data`}
               value={data}
-              onChange={(e) => setData(mascaraData(e.target.value))}
-              maxLength={10}
+              onChange={setData}
+              minimo={visita.dataSolicitacao}
+              maximo={hojeISO()}
             />
             {erros.data && <span className="msg-erro">{erros.data}</span>}
-          </label>
+          </div>
         </fieldset>
 
         <CamposFormularioCampo

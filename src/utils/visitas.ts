@@ -82,21 +82,56 @@ export function normalizarVisitas(lista: VisitaArmazenada[]): Visita[] {
   });
 }
 
-/**
- * Registra uma tentativa de visita sem sucesso. A solicitação continua na fila
- * como Pendente (se estava Em Rota, sai da rota) para nova tentativa.
- */
-export function registrarTentativa(v: Visita, dados: TentativaDados, agora: string): Visita {
-  const tentativa: TentativaSemSucesso = {
+function montarTentativa(dados: TentativaDados, registradoEm: string): TentativaSemSucesso {
+  return {
     data: dados.data,
     motivo: dados.motivo,
     outroMotivo: dados.motivo === 'OUTRO' ? dados.outroMotivo.trim() : '',
     observacoes: dados.observacoes.trim(),
     ...(dados.motivo === 'RUF_NAO_LOCALIZADO' && { comunicacaoOficial: dados.comunicacaoOficial ?? false }),
-    registradoEm: agora,
+    registradoEm,
     formulario: limparFormulario(dados.formulario),
   };
-  return { ...comStatus(v, 'PENDENTE'), tentativas: [...(v.tentativas ?? []), tentativa], atualizadoEm: agora };
+}
+
+/**
+ * Registra uma tentativa de visita sem sucesso. A solicitação continua na fila
+ * como Pendente (se estava Em Rota, sai da rota) para nova tentativa.
+ */
+export function registrarTentativa(v: Visita, dados: TentativaDados, agora: string): Visita {
+  return {
+    ...comStatus(v, 'PENDENTE'),
+    tentativas: [...(v.tentativas ?? []), montarTentativa(dados, agora)],
+    atualizadoEm: agora,
+  };
+}
+
+/** Uma tentativa já registrada: a posição na lista e a data/hora do registro, que não muda na correção. */
+export interface RefTentativa {
+  indice: number;
+  registradoEm: string;
+}
+
+/**
+ * Onde a tentativa está agora (-1 se não existe mais). Vale a posição; se a lista mudou (um colega excluiu outra
+ * tentativa), procura pela data/hora do registro, que sozinha não basta: pode se repetir em dados importados.
+ */
+export function posicaoTentativa(v: Pick<Visita, 'tentativas'>, ref: RefTentativa): number {
+  const tentativas = v.tentativas ?? [];
+  if (tentativas[ref.indice]?.registradoEm === ref.registradoEm) return ref.indice;
+  return tentativas.findIndex((t) => t.registradoEm === ref.registradoEm);
+}
+
+/**
+ * Corrige (dados) ou exclui (null) uma tentativa já registrada. A situação da solicitação fica como está.
+ * Devolve null se a tentativa não existe mais.
+ */
+export function alterarTentativa(v: Visita, ref: RefTentativa, dados: TentativaDados | null, agora: string): Visita | null {
+  const i = posicaoTentativa(v, ref);
+  if (i < 0) return null;
+  const tentativas = [...v.tentativas!];
+  tentativas.splice(i, 1, ...(dados ? [montarTentativa(dados, ref.registradoEm)] : []));
+  return { ...v, tentativas, atualizadoEm: agora };
 }
 
 /** Texto curto do motivo, incluindo o "qual" quando é Outro(s) motivo(s). */

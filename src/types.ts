@@ -1,5 +1,7 @@
 export type MotivoVisita =
+  /** Unipessoal (o código é de quando o motivo era "Averiguação Cadastral (Unipessoal)"). */
   | 'AVERIGUACAO_UNIPESSOAL'
+  | 'AVERIGUACAO_CADASTRAL'
   | 'REVISAO_CADASTRAL'
   | 'DENUNCIA'
   | 'BPC_LOAS'

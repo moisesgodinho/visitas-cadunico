@@ -13,8 +13,9 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
 - Os campos de texto aceitam só **maiúsculas sem acentos**, no padrão do Cadastro Único: o que é digitado (ou vem
   da base do CECAD) é convertido na hora ("Conceição" → "CONCEICAO"); uma solicitação antiga fica convertida quando é
   aberta e salva. Ficam de fora usuário, senha, e-mail e as buscas.
-- As datas do formulário têm **calendário** (clique no campo ou no ícone; também dá para digitar). A data da
-  solicitação vem em branco na solicitação nova e não pode ser futura.
+- Todos os campos de data têm **calendário** (clique no campo ou no ícone; também dá para digitar). A data da
+  solicitação, a da entrevista (Regularizar) e a da tentativa (visita sem sucesso) vêm em branco e não podem ser
+  futuras; as duas últimas também não podem ser anteriores à solicitação.
 - O nome da rua tem **sugestões** com as ruas já usadas nas solicitações e as da base do CECAD; escolher uma preenche
   tipo, bairro e **CEP**. Digitando a rua por inteiro, o CEP entra sozinho quando não há dúvida (ruas de mesmo nome são
   distinguidas pelo tipo e pelo bairro; com CEPs diferentes na mesma rua e bairro, vale o mais usado). O CEP digitado à
@@ -87,7 +88,8 @@ local, sem depender de internet. Cada pessoa entra com o próprio usuário e sen
   em PDF, com o órgão e o endereço do posto definidos em Configurações. A solicitação continua (ou volta) como
   *Pendente* e a fila mostra o número de tentativas; a partir do número definido em Configurações (padrão 3), o aviso
   **Comunicar o RUF** fica em destaque. O histórico (tentativas e visitas anteriores, com todos os itens) abre
-  clicando no aviso.
+  clicando no aviso; nele, cada tentativa tem **Editar** e **Excluir** (com confirmação), para corrigir um registro
+  errado. A situação da solicitação não muda, a prioridade é recalculada e a alteração fica no registro de atividades.
 - Aba **Visitados** com o **Resultado do mês** (entrevistas realizadas, não realizadas por motivo, Comunicações Oficiais
   e indícios), **Ver registro** e exportação `.xlsx` com data da visita, itens 2, 4, 5, 6 e 7, indício e tentativas.
   **Voltar para a fila** abre o formulário para revisar os dados; ao confirmar, a solicitação volta como

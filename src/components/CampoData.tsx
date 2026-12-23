@@ -25,7 +25,8 @@ interface Props {
   /** DD/MM/AAAA (pode estar incompleta enquanto a pessoa digita). */
   value: string;
   onChange: (valor: string) => void;
-  /** Última data que pode ser escolhida no calendário (AAAA-MM-DD). */
+  /** Primeira e última datas que podem ser escolhidas no calendário (AAAA-MM-DD). */
+  minimo?: string;
   maximo?: string;
 }
 
@@ -44,7 +45,7 @@ function diasDoMes(ano: number, mes: number): string[] {
  * Campo de data com calendário no padrão visual gov.br. A data pode ser digitada (DD/MM/AAAA) ou escolhida: o
  * calendário abre ao clicar no campo ou no ícone, ou com a seta para baixo.
  */
-export function CampoData({ id, value, onChange, maximo }: Props) {
+export function CampoData({ id, value, onChange, minimo, maximo }: Props) {
   const raiz = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -59,7 +60,8 @@ export function CampoData({ id, value, onChange, maximo }: Props) {
 
   const hoje = hojeISO();
   const escolhida = brParaISO(value);
-  const passouDoMaximo = (iso: string) => !!maximo && iso > maximo;
+  const limitar = (iso: string) => (maximo && iso > maximo ? maximo : minimo && iso < minimo ? minimo : iso);
+  const foraDoLimite = (iso: string) => limitar(iso) !== iso;
 
   function mostrarMes(ano: number, mes: number) {
     const d = new Date(ano, mes, 1);
@@ -68,7 +70,7 @@ export function CampoData({ id, value, onChange, maximo }: Props) {
   }
 
   function irPara(iso: string) {
-    const destino = passouDoMaximo(iso) ? maximo! : iso;
+    const destino = limitar(iso);
     const d = parseISOLocal(destino);
     mostrarMes(d.getFullYear(), d.getMonth());
     setDiaFoco(destino);
@@ -166,9 +168,11 @@ export function CampoData({ id, value, onChange, maximo }: Props) {
 
   const dias = aberto ? diasDoMes(visao.ano, visao.mes) : [];
   const mesDe = (iso: string) => Number(iso.slice(5, 7)) - 1;
+  const primeiroMes =
+    (visao.ano <= ANO_MINIMO && visao.mes === 0) || (!!minimo && dateParaISO(new Date(visao.ano, visao.mes, 0)) < minimo);
   const ultimoMes = !!maximo && dateParaISO(new Date(visao.ano, visao.mes + 1, 1)) > maximo;
-  // O dia alcançado pelo Tab: o do foco, se está à mostra; senão, o primeiro do mês.
-  const diaTab = dias.includes(diaFoco) ? diaFoco : dias.find((d) => mesDe(d) === visao.mes);
+  // O dia alcançado pelo Tab: o do foco, se está à mostra; senão, o primeiro do mês que pode ser escolhido.
+  const diaTab = dias.includes(diaFoco) ? diaFoco : dias.find((d) => mesDe(d) === visao.mes && !foraDoLimite(d));
 
   return (
     <div
@@ -211,7 +215,7 @@ export function CampoData({ id, value, onChange, maximo }: Props) {
               type="button"
               className="calendario-seta"
               aria-label="Mês anterior"
-              disabled={visao.ano <= ANO_MINIMO && visao.mes === 0}
+              disabled={primeiroMes}
               onClick={() => mostrarMes(visao.ano, visao.mes - 1)}
             >
               <Icone nome="esquerda" tamanho={20} />
@@ -269,7 +273,7 @@ export function CampoData({ id, value, onChange, maximo }: Props) {
                 aria-current={iso === hoje ? 'date' : undefined}
                 aria-pressed={iso === escolhida}
                 tabIndex={iso === diaTab ? 0 : -1}
-                disabled={passouDoMaximo(iso)}
+                disabled={foraDoLimite(iso)}
                 onClick={() => escolher(iso)}
                 onKeyDown={(e) => teclarDia(e, iso)}
               >
